@@ -44,5 +44,10 @@ python3 -m http.server 8000
 
 ## Licence
 
-- Code in this repository, except `vendor/`: MIT (see `LICENSE`).
-- `vendor/mixbox/`: CC BY‑NC 4.0 (see `vendor/mixbox/LICENSE`).
+© 2026 Mojtaba Alehosseini. Licensed under **[CC BY‑NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)** (see `LICENSE`).
+
+- **Non‑commercial only.** You may not use this project, or a changed version of it, for commercial purposes.
+- **Credit is required.** Name *Mojtaba Alehosseini*, link to this repository, and say if you made changes.
+- For commercial use, ask the author first.
+
+`vendor/mixbox/` is Mixbox by Secret Weapons, also CC BY‑NC 4.0 (see `vendor/mixbox/LICENSE`).
