@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paint by Numbers — from your own photo</title>
+<meta name="description" content="Turn any photo into a paint-by-numbers template, see every area of each colour, and get mixing recipes for the paints you own. Runs entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C4572A'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='Georgia'%3E7%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Paint by Numbers home">
+    <span class="mark" aria-hidden="true">7</span>
+    <span class="brand-name">Paint by Numbers</span>
+  </a>
+  <div class="topbar-right">
+    <span class="privacy" title="Nothing is uploaded. All processing happens on this device.">Your photo never leaves your device</span>
+    <button class="btn ghost" id="newPhoto" hidden>New photo</button>
+  </div>
+</header>
+
+<!-- ============ Start screen ============ -->
+<main id="start" class="start">
+  <section class="hero">
+    <h1>Turn your own photo into a <em>paint‑by‑numbers</em>.</h1>
+    <p class="lede">Choose how detailed it should be, tap a number to see every area to paint, and get mixing recipes for the paints you already own.</p>
+
+    <label class="drop" id="drop" tabindex="0">
+      <input type="file" id="file" accept="image/*" hidden>
+      <span class="drop-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="40" height="40"><path d="M8 34l10-12 8 9 6-7 8 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="33" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="4" y="6" width="40" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+      </span>
+      <span class="drop-title">Drop a photo here</span>
+      <span class="drop-sub">or <u>choose a file</u> — JPG, PNG or HEIC from your phone</span>
+    </label>
+
+    <div class="start-options">
+      <span class="opt-label" id="startDetailLabel">Detail</span>
+      <div class="seg" role="radiogroup" aria-labelledby="startDetailLabel" data-bind="quality">
+        <button role="radio" data-v="easy">Easy</button>
+        <button role="radio" data-v="medium">Medium</button>
+        <button role="radio" data-v="detailed">Detailed</button>
+      </div>
+    </div>
+  </section>
+
+  <ol class="steps">
+    <li><b>1</b><span><strong>Add a photo.</strong> Big shapes and strong colours give the nicest results.</span></li>
+    <li><b>2</b><span><strong>Pick your paints.</strong> Recipes use only the tubes you own.</span></li>
+    <li><b>3</b><span><strong>Print and paint.</strong> Tap a number on screen to see where it goes.</span></li>
+  </ol>
+</main>
+
+<!-- ============ Workspace ============ -->
+<main id="work" class="work" hidden>
+  <section class="stage" aria-label="Picture">
+    <div class="toolbar">
+      <div class="seg" role="radiogroup" aria-label="View" data-bind="view">
+        <button role="radio" data-v="numbers">Numbers</button>
+        <button role="radio" data-v="colours">Colours</button>
+        <button role="radio" data-v="photo">Photo</button>
+        <button role="radio" data-v="compare">Compare</button>
+      </div>
+      <input type="range" id="split" min="0" max="100" value="50" aria-label="Compare position" hidden>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button class="btn icon" id="zout" aria-label="Zoom out">−</button>
+        <button class="btn icon wide" id="zfit">Fit</button>
+        <button class="btn icon" id="zin" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="scroll">
+      <canvas id="cv" aria-label="Paint by numbers picture. Tap an area to see its number."></canvas>
+      <div class="busy" id="busy" hidden>
+        <div class="busy-card" role="status" aria-live="polite">
+          <div class="busy-step" id="busyStep">Preparing…</div>
+          <div class="bar"><i id="busyBar"></i></div>
+          <div class="busy-hint">This runs on your device and can take 5–20 seconds.</div>
+        </div>
+      </div>
+    </div>
+    <div class="statusline" id="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="colours" aria-selected="true">Colours</button>
+      <button role="tab" data-tab="paints">My paints</button>
+      <button role="tab" data-tab="print">Detail &amp; print</button>
+    </nav>
+
+    <!-- Colours -->
+    <section class="tabpanel" data-panel="colours">
+      <div class="summary" id="summary"></div>
+      <ul class="colour-list" id="colourList"></ul>
+      <p class="fine">Tick <b>done</b> when you finish a colour; it stays filled on the picture. Recipes are a starting point — compare your mix with the swatch and adjust.</p>
+    </section>
+
+    <!-- My paints -->
+    <section class="tabpanel" data-panel="paints" hidden>
+      <label class="switch"><input type="checkbox" id="usePaints"><span>Make every colour from my paints</span></label>
+      <div id="paintsBox">
+        <div class="row-inline">
+          <select id="presetSel" aria-label="Paint set"></select>
+          <button class="btn" id="loadPreset">Load set</button>
+        </div>
+        <p class="fine" id="presetNote"></p>
+        <ul class="paint-list" id="paintList"></ul>
+        <button class="btn ghost" id="addPaint">+ Add a paint</button>
+      </div>
+      <div class="apply">
+        <button class="btn primary" id="applyPaints">Update the picture</button>
+        <p class="fine">Mixing is predicted with <a href="https://scrtwpns.com/mixbox/" target="_blank" rel="noopener">Mixbox</a>, a pigment‑mixing model. A colour picked on screen is not exactly your tube, so results are approximate.</p>
+      </div>
+    </section>
+
+    <!-- Detail & print -->
+    <section class="tabpanel" data-panel="print" hidden>
+      <h3>Detail</h3>
+      <div class="seg full" role="radiogroup" aria-label="Detail" data-bind="quality">
+        <button role="radio" data-v="easy">Easy</button>
+        <button role="radio" data-v="medium">Medium</button>
+        <button role="radio" data-v="detailed">Detailed</button>
+      </div>
+      <label class="field">Number of colours <output id="colOut"></output>
+        <input type="range" id="colours" min="6" max="32" step="1">
+      </label>
+      <button class="btn primary" id="remake">Remake the picture</button>
+
+      <h3>Print</h3>
+      <div class="seg full" role="radiogroup" aria-label="Paper size" data-bind="paper">
+        <button role="radio" data-v="A4">A4</button>
+        <button role="radio" data-v="A3">A3</button>
+      </div>
+      <div class="stack">
+        <button class="btn primary" id="print">Print or save as PDF</button>
+        <button class="btn" id="dlPng">Download outline (PNG)</button>
+      </div>
+      <p class="fine">At the print shop ask for laser print on 250–300 g card, at 100% (not “fit to page”).</p>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  Free and open source · <a href="https://github.com/Mojtaba-Alehosseini/paint-by-numbers" target="_blank" rel="noopener">GitHub</a> · Paint mixing by <a href="https://scrtwpns.com/mixbox/" target="_blank" rel="noopener">Mixbox</a> (CC BY‑NC 4.0)
+</footer>
+
+<script src="js/paints.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
