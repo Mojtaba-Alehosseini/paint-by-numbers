@@ -1,8 +1,10 @@
-/* Paint by Numbers — UI */
+/* Paint by Numbers — UI
+   © 2026 Mojtaba Alehosseini · CC BY-NC 4.0 */
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const SITE = 'https://mojtaba-alehosseini.github.io/paint-by-numbers/';
 
   const QUALITY = {
     easy:     { maxDim: 1400, colours: 12, smooth: 4, smooth2: 3, rmin: 7.0, amin: 420 },
@@ -23,12 +25,9 @@
     view: 'numbers',
     usePaints: store.get('usePaints', true),
     paints: store.get('paints', null),
-    source: null,      // ImageBitmap / HTMLImageElement of the original photo
-    photo: null,       // canvas with the working-size photo
-    res: null,         // worker result
-    edge: null,
-    sel: null,
-    done: new Set(),
+    source: null, photo: null, res: null, edge: null,
+    sel: null, areas: [], areaIdx: -1,
+    done: new Set(), key: null,
     zoom: 1, fitZoom: 1,
     worker: null,
   };
@@ -38,9 +37,60 @@
   const cv = $('#cv'), ctx = cv.getContext('2d');
   const scroll = $('#scroll');
 
+  /* ---------- toasts (no silent failures) ---------- */
+  function toast(msg, kind) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (kind === 'err' ? ' err' : '');
+    t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    t.textContent = msg;
+    $('#toasts').appendChild(t);
+    setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 320); }, kind === 'err' ? 6000 : 2600);
+  }
+
+  /* ---------- theme ---------- */
+  const themeBtn = $('#themeBtn');
+  function currentTheme() { return document.documentElement.dataset.theme || 'light'; }
+  function setTheme(t, save) {
+    document.documentElement.dataset.theme = t;
+    themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    if (save) store.set('theme', t);
+  }
+  setTheme(store.get('theme', null) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
+  themeBtn.addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true));
+
+  /* ---------- about ---------- */
+  const aboutDlg = $('#aboutDlg');
+  $('#aboutBtn').addEventListener('click', () => {
+    if (!$('#start').hidden) { $('#about').scrollIntoView({ behavior: 'smooth' }); return; }
+    const body = $('#aboutDlgBody');
+    if (!body.firstChild) {
+      const c = $('#aboutContent').cloneNode(true);
+      c.removeAttribute('id'); c.className = '';
+      $$('[id]', c).forEach(el => { el.dataset.cloneOf = el.id; el.removeAttribute('id'); });
+      const h = $('h2', c); h.id = 'aboutDlgTitle';
+      body.appendChild(c);
+      $('[data-clone-of="copyUrl"]', c).addEventListener('click', copyUrl);
+    }
+    aboutDlg.showModal();
+  });
+  aboutDlg.addEventListener('click', e => { if (e.target === aboutDlg) aboutDlg.close(); });
+  async function copyUrl() {
+    try { await navigator.clipboard.writeText(SITE); toast('Link copied'); }
+    catch (e) { toast('Could not copy. The address is ' + SITE, 'err'); }
+  }
+  $('#copyUrl').addEventListener('click', copyUrl);
+
   /* ---------- segmented controls ---------- */
   function syncSeg(name, value) {
-    $$(`.seg[data-bind="${name}"] button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === value)));
+    $$(`.seg[data-bind="${name}"] button`).forEach(b => {
+      const on = b.dataset.v === value;
+      b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+    });
+  }
+  function setView(v) {
+    state.view = v; syncSeg('view', v);
+    $('#splitHandle').hidden = v !== 'compare';
+    render();
   }
   $$('.seg[data-bind]').forEach(seg => {
     seg.addEventListener('click', e => {
@@ -48,8 +98,15 @@
       const name = seg.dataset.bind, v = b.dataset.v;
       if (name === 'quality') { state.quality = v; state.colours = QUALITY[v].colours; store.set('quality', v); syncColours(); }
       if (name === 'paper') { state.paper = v; store.set('paper', v); }
-      if (name === 'view') { state.view = v; $('#split').hidden = v !== 'compare'; render(); }
+      if (name === 'view') { setView(v); return; }
       syncSeg(name, v);
+    });
+    seg.addEventListener('keydown', e => {   // radiogroup arrow keys
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      const bs = $$('button', seg), i = bs.indexOf(document.activeElement);
+      const nb = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length];
+      nb.focus(); nb.click();
     });
   });
   syncSeg('quality', state.quality); syncSeg('paper', state.paper); syncSeg('view', state.view);
@@ -58,10 +115,19 @@
   syncColours();
 
   /* ---------- tabs ---------- */
-  $$('.tabs button').forEach(t => t.addEventListener('click', () => {
-    $$('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === t)));
-    $$('.tabpanel').forEach(p => p.hidden = p.dataset.panel !== t.dataset.tab);
-  }));
+  const tabs = $$('.tabs button');
+  function openTab(name) {
+    tabs.forEach(x => { const on = x.dataset.tab === name; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+    $$('.tabpanel').forEach(p => p.hidden = p.dataset.panel !== name);
+  }
+  tabs.forEach(t => t.addEventListener('click', () => openTab(t.dataset.tab)));
+  $('.tabs').addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = tabs.indexOf(document.activeElement);
+    const nt = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    nt.focus(); openTab(nt.dataset.tab);
+  });
 
   /* ---------- loading a photo ---------- */
   const drop = $('#drop'), file = $('#file');
@@ -69,21 +135,31 @@
   ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+  // allow dropping a photo anywhere in the workspace too
+  document.addEventListener('dragover', e => { if (state.res) e.preventDefault(); });
+  document.addEventListener('drop', e => { if (state.res && e.dataTransfer.files[0]) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
   file.addEventListener('change', () => { if (file.files[0]) openFile(file.files[0]); file.value = ''; });
   $('#newPhoto').addEventListener('click', () => file.click());
+  $('#tryExample').addEventListener('click', async () => {
+    try {
+      const r = await fetch('examples/bologna-window.jpg');
+      if (!r.ok) throw new Error(r.status);
+      openFile(await r.blob());
+    } catch (e) { toast('Could not load the example photo. Check your connection and try again.', 'err'); }
+  });
 
   async function openFile(f) {
+    if (f.type && !f.type.startsWith('image/')) { toast('That file is not an image. Choose a JPG or PNG photo.', 'err'); return; }
     let img;
-    try {
-      img = await createImageBitmap(f, { imageOrientation: 'from-image' });
-    } catch (e) {
-      try { img = await loadViaImg(f); } catch (e2) {
-        alert('This browser could not open that file. If it is a HEIC photo from an iPhone, save it as JPG first.');
-        return;
-      }
+    try { img = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      try { img = await loadViaImg(f); }
+      catch (e2) { toast('This browser could not open that file. If it is a HEIC photo from an iPhone, save it as JPG first.', 'err'); return; }
     }
     state.source = img;
     $('#start').hidden = true; $('#work').hidden = false; $('#newPhoto').hidden = false;
+    document.body.classList.add('in-work');
+    window.scrollTo(0, 0);
     run();
   }
   function loadViaImg(f) {
@@ -104,6 +180,7 @@
     const f = Math.max(w, h) / 1754;
     const settings = { colours: state.colours, smooth: q.smooth, smooth2: q.smooth2, rmin: q.rmin * Math.max(f, .6), amin: Math.round(q.amin * Math.max(f, .6) ** 2) };
     const paints = state.usePaints ? state.paints.filter(p => p.name.trim()) : [];
+    if (state.usePaints && paints.length < 2) toast('Add at least two paints for recipes. Making the picture without them.');
 
     if (state.worker) state.worker.terminate();
     const wk = state.worker = new Worker('js/engine.worker.js');
@@ -111,19 +188,32 @@
     wk.onmessage = (ev) => {
       const m = ev.data;
       if (m.type === 'progress') busy(true, m.step + '…', m.pct);
-      else if (m.type === 'error') { busy(false); setStatus('Something went wrong: ' + m.message); }
+      else if (m.type === 'error') { busy(false); toast('Something went wrong: ' + m.message, 'err'); }
       else if (m.type === 'result') { busy(false); wk.terminate(); state.worker = null; onResult(m); }
     };
-    wk.onerror = (e) => { busy(false); setStatus('Something went wrong while processing the photo.'); console.error(e); };
-    wk.postMessage({ type: 'process', w, h, rgba, settings, paints }, [rgba.buffer]);
+    wk.onerror = (e) => { busy(false); toast('Something went wrong while processing the photo. Try a smaller photo or Easy detail.', 'err'); console.error(e); };
+    wk.postMessage({ type: 'process', w, h, rgba, settings, paints: paints.length >= 2 ? paints : [] }, [rgba.buffer]);
   }
   function busy(on, step, pct) {
     $('#busy').hidden = !on;
-    if (on) { $('#busyStep').textContent = step; $('#busyBar').style.width = (pct || 0) + '%'; }
+    if (on) { $('#busyStep').textContent = step; $('#busyBar').style.transform = `scaleX(${(pct || 0) / 100})`; }
+  }
+
+  // small, stable fingerprint of a result, so progress can be restored for the same photo + settings
+  function fingerprint(r) {
+    let h = 2166136261 >>> 0;
+    const mix = v => { h ^= v; h = Math.imul(h, 16777619) >>> 0; };
+    mix(r.w); mix(r.h); mix(r.colours.length);
+    const step = Math.max(1, Math.floor(r.labels.length / 4096));
+    for (let k = 0; k < r.labels.length; k += step) mix(r.labels[k]);
+    r.colours.forEach(c => { mix(c.rgb[0]); mix(c.rgb[1]); mix(c.rgb[2]); });
+    return h.toString(36);
   }
 
   function onResult(r) {
-    state.res = r; state.sel = null; state.done = new Set();
+    state.res = r; state.sel = null; state.areas = []; state.areaIdx = -1;
+    state.key = fingerprint(r);
+    state.done = new Set(store.get('done.' + state.key, []));
     const { w, h, labels } = r, edge = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const k = y * w + x, v = labels[k];
@@ -131,7 +221,8 @@
     }
     state.edge = edge;
     cv.width = w; cv.height = h;
-    buildColourList(); fit(); render(); setStatus('');
+    buildColourList(); updateProgress(); updateSelbar(); fit(); render(); setStatus('');
+    if (state.done.size) toast(`Welcome back: ${state.done.size} colour${state.done.size === 1 ? '' : 's'} already done`);
   }
 
   /* ---------- colour list ---------- */
@@ -141,42 +232,99 @@
     return c.recipe.slice().sort((a, b) => b.parts - a.parts).map(p => `${p.parts} ${p.name}`).join(' + ');
   };
   const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const areasOf = n => state.res.regions.filter(g => g[2] === n).sort((a, b) => b[3] - a[3]);
+
   function buildColourList() {
     const r = state.res, list = $('#colourList');
+    const hasRec = !!r.colours[0].recipe;
     $('#summary').innerHTML = `<b>${r.colours.length}</b> colours · <b>${r.regions.length}</b> areas · ${state.quality[0].toUpperCase() + state.quality.slice(1)} detail` +
-      (r.colours[0].recipe ? '' : ' · <span>no paints set — <a href="#" id="toPaints">add your paints</a> for recipes</span>');
-    const tp = $('#toPaints'); if (tp) tp.onclick = e => { e.preventDefault(); $('.tabs button[data-tab="paints"]').click(); };
+      (hasRec ? '' : ' · <a href="#" id="toPaints">add your paints</a> for recipes');
+    const tp = $('#toPaints'); if (tp) tp.onclick = e => { e.preventDefault(); openTab('paints'); };
     list.innerHTML = '';
     r.colours.forEach(c => {
+      const cnt = r.regions.filter(g => g[2] === c.n).length;
       const li = document.createElement('li');
-      li.className = 'crow'; li.dataset.n = c.n; li.tabIndex = 0;
+      li.className = 'crow' + (state.done.has(c.n) ? ' isdone' : ''); li.dataset.n = c.n; li.tabIndex = 0;
+      li.setAttribute('aria-label', `Colour ${c.n}: ${recipeText(c)}`);
       li.innerHTML = `<span class="n">${c.n}</span><span class="sw" style="background:rgb(${c.rgb})"></span>
-        <span class="rec">${recipeText(c)}<small>${c.area}% of picture · ${hex(c.rgb)}</small></span>
-        <label class="done"><input type="checkbox" aria-label="Colour ${c.n} done"> done</label>`;
+        <span class="rec"><span>${esc(recipeText(c))}</span><small>${cnt} area${cnt === 1 ? '' : 's'} · ${c.area}% · ${hex(c.rgb)}</small></span>
+        <label class="check" title="Done"><input type="checkbox" aria-label="Colour ${c.n} done"${state.done.has(c.n) ? ' checked' : ''}><span></span></label>`;
       const cb = $('input', li);
-      cb.addEventListener('click', e => { e.stopPropagation(); cb.checked ? state.done.add(c.n) : state.done.delete(c.n); li.classList.toggle('isdone', cb.checked); render(); });
-      $('.done', li).addEventListener('click', e => e.stopPropagation());
+      cb.addEventListener('change', () => setDone(c.n, cb.checked));
+      $('.check', li).addEventListener('click', e => e.stopPropagation());
       li.addEventListener('click', () => select(state.sel === c.n ? null : c.n, true));
-      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } });
+      li.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === li) { e.preventDefault(); li.click(); } });
       list.appendChild(li);
     });
+    // paints you will use
+    const used = new Map();
+    if (hasRec) r.colours.forEach(c => c.recipe.forEach(p => used.set(p.name, (used.get(p.name) || 0) + 1)));
+    const pal = new Map(state.paints.map(p => [p.name, p.rgb]));
+    $('#used').hidden = !used.size;
+    $('#usedList').innerHTML = [...used.entries()].sort((a, b) => b[1] - a[1])
+      .map(([name, k]) => `<li><i style="background:${pal.has(name) ? hex(pal.get(name)) : '#ccc'}"></i>${esc(name)} <em>×${k}</em></li>`).join('');
   }
+
+  function setDone(n, on) {
+    on ? state.done.add(n) : state.done.delete(n);
+    store.set('done.' + state.key, [...state.done]);
+    const li = $(`.crow[data-n="${n}"]`);
+    if (li) { li.classList.toggle('isdone', on); $('input', li).checked = on; }
+    updateProgress(); updateSelbar(); render();
+    if (on && state.done.size === state.res.colours.length) toast('All colours done. Lovely work!');
+  }
+  function updateProgress() {
+    const total = state.res ? state.res.colours.length : 0, d = state.done.size;
+    const pct = total ? Math.round(d / total * 100) : 0;
+    $('#progText').textContent = `${d} of ${total} colours done`;
+    $('#progPct').textContent = pct + '%';
+    $('#progBar').style.transform = `scaleX(${total ? d / total : 0})`;
+  }
+
+  /* ---------- selection & area stepping ---------- */
   function select(n, scrollTo) {
     state.sel = n;
+    state.areas = n ? areasOf(n) : [];
+    state.areaIdx = -1;
     $$('.crow').forEach(li => li.classList.toggle('sel', +li.dataset.n === n));
-    const r = state.res;
-    if (n) {
-      const c = r.colours.find(c => c.n === n), cnt = r.regions.filter(g => g[2] === n).length;
-      setStatus(`Number ${n}: ${recipeText(c)} — ${cnt} area${cnt === 1 ? '' : 's'}`);
-      if (state.view === 'photo' || state.view === 'colours') { state.view = 'numbers'; syncSeg('view', 'numbers'); $('#split').hidden = true; }
-    } else setStatus('');
+    if (n && (state.view === 'photo' || state.view === 'colours')) setView('numbers');
+    updateSelbar(); setStatus(n ? '' : null);
     render();
-    if (n && scrollTo) {
-      const g = r.regions.filter(g => g[2] === n).sort((a, b) => b[3] - a[3])[0];
-      if (g) scroll.scrollTo({ left: g[0] * state.zoom - scroll.clientWidth / 2, top: g[1] * state.zoom - scroll.clientHeight / 2, behavior: 'smooth' });
-    }
+    // when zoomed in, bring the biggest area of this colour into view (at "fit" everything is visible already)
+    if (n && scrollTo && state.zoom > state.fitZoom * 1.05 && state.areas.length) centerOn(state.areas[0][0], state.areas[0][1], true);
   }
-  function setStatus(t) { $('#status').textContent = t || (state.res ? 'Tap a colour on the right, or tap an area of the picture.' : ''); }
+  function goArea(i) {
+    const a = state.areas; if (!a.length) return;
+    state.areaIdx = (i + a.length) % a.length;
+    const [x, y, , rad] = a[state.areaIdx];
+    // zoom in enough that small areas are visible
+    const want = Math.min(6, Math.max(state.zoom, 26 / Math.max(rad, 1)));
+    if (want > state.zoom * 1.05) setZoom(want);
+    centerOn(x, y, true);
+    updateSelbar(); render();
+  }
+  function updateSelbar() {
+    const n = state.sel, bar = $('#selbar');
+    bar.hidden = !n; if (!n) return;
+    const c = state.res.colours.find(c => c.n === n);
+    $('#selSw').style.background = `rgb(${c.rgb})`;
+    $('#selN').textContent = n;
+    $('#selRec').textContent = recipeText(c);
+    const k = state.areas.length;
+    $('#selSub').textContent = state.areaIdx >= 0 ? `Area ${state.areaIdx + 1} of ${k}` : `${k} area${k === 1 ? '' : 's'} · use › to visit each one`;
+    const d = state.done.has(n), b = $('#selDone');
+    b.setAttribute('aria-pressed', String(d)); b.textContent = d ? '✓ Done' : 'Mark done';
+    $('#prevArea').disabled = $('#nextArea').disabled = k < 1;
+  }
+  $('#nextArea').addEventListener('click', () => goArea(state.areaIdx + 1));
+  $('#prevArea').addEventListener('click', () => goArea(state.areaIdx - 1));
+  $('#selDone').addEventListener('click', () => { if (state.sel) setDone(state.sel, !state.done.has(state.sel)); });
+  $('#selClose').addEventListener('click', () => select(null));
+  function setStatus(t) {
+    const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
+    $('#status').textContent = t || (state.res ? (touch ? 'Tap a colour or the picture. Pinch to zoom, drag to move.' : 'Click a colour or the picture. Drag to move, Ctrl + scroll to zoom.') : '');
+  }
 
   /* ---------- drawing ---------- */
   function drawNumbers(c, r, opts) {
@@ -218,33 +366,110 @@
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sx, r.h); ctx.clip(); ctx.drawImage(state.photo, 0, 0, r.w, r.h); ctx.restore();
       ctx.fillStyle = `rgb(${ACCENT})`; ctx.fillRect(sx - 2, 0, 4, r.h);
     }
+    // ring around the current area while stepping through areas
+    if (state.sel && state.areaIdx >= 0) {
+      const [x, y, , rad] = state.areas[state.areaIdx];
+      const base = Math.max(r.w, r.h) / 1754;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(rad * 1.6, 14 * base), 0, Math.PI * 2);
+      ctx.lineWidth = 3 * base / Math.min(1, state.zoom); ctx.strokeStyle = `rgba(${ACCENT},.9)`; ctx.stroke();
+    }
   }
   $('#split').addEventListener('input', render);
 
-  /* ---------- zoom ---------- */
+  /* ---------- zoom & pan (direct manipulation) ---------- */
+  const inner = $('.canvas-inner');
   function applyZoom() { cv.style.width = (cv.width * state.zoom) + 'px'; cv.style.height = (cv.height * state.zoom) + 'px'; }
   function fit() {
-    const z = Math.min((scroll.clientWidth - 16) / cv.width, (scroll.clientHeight - 16) / cv.height);
+    const pad = 24;
+    const z = Math.min((scroll.clientWidth - pad) / cv.width, (scroll.clientHeight - pad) / cv.height);
     state.fitZoom = state.zoom = z > 0 ? z : .3; applyZoom();
   }
-  function zoomBy(f) {
-    const cx = (scroll.scrollLeft + scroll.clientWidth / 2) / state.zoom, cy = (scroll.scrollTop + scroll.clientHeight / 2) / state.zoom;
-    state.zoom = Math.max(state.fitZoom, Math.min(4, state.zoom * f)); applyZoom();
-    scroll.scrollLeft = cx * state.zoom - scroll.clientWidth / 2; scroll.scrollTop = cy * state.zoom - scroll.clientHeight / 2;
+  function setZoom(z) { state.zoom = Math.max(state.fitZoom, Math.min(6, z)); applyZoom(); }
+  // canvas pixel -> scroll position
+  const cvLeft = () => cv.offsetLeft, cvTop = () => cv.offsetTop;
+  function centerOn(x, y, smooth) {
+    scroll.scrollTo({ left: cvLeft() + x * state.zoom - scroll.clientWidth / 2, top: cvTop() + y * state.zoom - scroll.clientHeight / 2, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
   }
+  function zoomAt(f, clientX, clientY) {
+    const b = scroll.getBoundingClientRect();
+    const vx = clientX - b.left, vy = clientY - b.top;
+    const x = (scroll.scrollLeft + vx - cvLeft()) / state.zoom, y = (scroll.scrollTop + vy - cvTop()) / state.zoom;
+    setZoom(state.zoom * f);
+    scroll.scrollLeft = cvLeft() + x * state.zoom - vx; scroll.scrollTop = cvTop() + y * state.zoom - vy;
+  }
+  function zoomBy(f) { const b = scroll.getBoundingClientRect(); zoomAt(f, b.left + b.width / 2, b.top + b.height / 2); }
   $('#zin').addEventListener('click', () => zoomBy(1.5));
   $('#zout').addEventListener('click', () => zoomBy(1 / 1.5));
   $('#zfit').addEventListener('click', fit);
   window.addEventListener('resize', () => { if (state.res && Math.abs(state.zoom - state.fitZoom) < 1e-6) fit(); });
-  cv.addEventListener('click', e => {
-    const r = state.res; if (!r) return;
-    const b = cv.getBoundingClientRect();
-    const x = Math.floor((e.clientX - b.left) / b.width * r.w), y = Math.floor((e.clientY - b.top) / b.height * r.h);
+  scroll.addEventListener('wheel', e => {
+    if (!state.res || !(e.ctrlKey || e.metaKey)) return;   // trackpad pinch arrives as ctrl+wheel
+    e.preventDefault();
+    zoomAt(Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY);
+  }, { passive: false });
+
+  const ptrs = new Map();
+  let gesture = null;
+  cv.addEventListener('pointerdown', e => {
+    if (!state.res) return;
+    cv.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) gesture = { mode: 'tap', sx: e.clientX, sy: e.clientY, sl: scroll.scrollLeft, st: scroll.scrollTop };
+    else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      gesture = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), z: state.zoom };
+    }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !gesture) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture.mode === 'pinch' && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      zoomAt((gesture.z * d / gesture.d) / state.zoom, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
+    const dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
+    if (gesture.mode === 'tap' && Math.hypot(dx, dy) > 8) { gesture.mode = 'pan'; cv.classList.add('grabbing'); }
+    if (gesture.mode === 'pan') { scroll.scrollLeft = gesture.sl - dx; scroll.scrollTop = gesture.st - dy; }
+  });
+  function endPtr(e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    cv.classList.remove('grabbing');
+    if (gesture && gesture.mode === 'tap' && e.type === 'pointerup') tapAt(e.clientX, e.clientY);
+    if (ptrs.size === 0) gesture = null;
+    else if (gesture && gesture.mode === 'pinch') gesture = { mode: 'done' };  // ignore the finger left behind
+  }
+  cv.addEventListener('pointerup', endPtr);
+  cv.addEventListener('pointercancel', endPtr);
+  function tapAt(cx, cy) {
+    const r = state.res, b = cv.getBoundingClientRect();
+    const x = Math.floor((cx - b.left) / b.width * r.w), y = Math.floor((cy - b.top) / b.height * r.h);
     if (x < 0 || y < 0 || x >= r.w || y >= r.h) return;
     const n = r.labels[y * r.w + x];
     select(state.sel === n ? null : n, false);
-    const li = $(`.crow[data-n="${n}"]`); if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const li = $(`.crow[data-n="${n}"]`); if (li && state.sel) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  /* ---------- keyboard shortcuts ---------- */
+  document.addEventListener('keydown', e => {
+    if (!state.res || $('#work').hidden || aboutDlg.open) return;
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (['input', 'select', 'textarea'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const ns = state.res.colours.map(c => c.n);
+    const cur = ns.indexOf(state.sel);
+    const k = e.key;
+    if (k === 'ArrowRight' || (k === 'ArrowDown' && e.target === document.body)) { e.preventDefault(); select(ns[(cur + 1) % ns.length], true); focusRow(); }
+    else if (k === 'ArrowLeft' || (k === 'ArrowUp' && e.target === document.body)) { e.preventDefault(); select(ns[(cur - 1 + ns.length) % ns.length], true); focusRow(); }
+    else if (k === 'n' || k === 'N') { if (state.sel) goArea(state.areaIdx + (e.shiftKey ? -1 : 1)); }
+    else if (k === 'd' || k === 'D') { if (state.sel) setDone(state.sel, !state.done.has(state.sel)); }
+    else if (k === 'Escape') { if (state.sel) select(null); }
+    else if (k === '+' || k === '=') zoomBy(1.5);
+    else if (k === '-') zoomBy(1 / 1.5);
+    else if (k === '0') fit();
   });
+  function focusRow() { const li = $(`.crow[data-n="${state.sel}"]`); if (li) li.scrollIntoView({ block: 'nearest' }); }
 
   /* ---------- my paints ---------- */
   const presetSel = $('#presetSel');
@@ -253,7 +478,7 @@
   presetSel.addEventListener('change', showNote); showNote();
   $('#loadPreset').addEventListener('click', () => {
     state.paints = PAINT_SETS[presetSel.value].paints.map(([name, rgb]) => ({ name, rgb: rgb.slice() }));
-    savePaints(); buildPaintList();
+    savePaints(); buildPaintList(); toast(`Loaded ${state.paints.length} paints`);
   });
   $('#addPaint').addEventListener('click', () => { state.paints.push({ name: 'New paint', rgb: [128, 128, 128] }); savePaints(); buildPaintList(); const i = $$('.prow input[type=text]').pop(); if (i) { i.focus(); i.select(); } });
   const usePaints = $('#usePaints');
@@ -261,26 +486,37 @@
   const syncUse = () => { $('#paintsBox').style.opacity = state.usePaints ? 1 : .45; };
   usePaints.addEventListener('change', () => { state.usePaints = usePaints.checked; store.set('usePaints', state.usePaints); syncUse(); });
   syncUse();
-  $('#applyPaints').addEventListener('click', () => { if (state.source) { $('.tabs button[data-tab="colours"]').click(); run(); } });
+  $('#applyPaints').addEventListener('click', () => { if (state.source) { openTab('colours'); run(); } });
   function savePaints() { store.set('paints', state.paints); }
   const fromHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   function buildPaintList() {
     const ul = $('#paintList'); ul.innerHTML = '';
     state.paints.forEach((p, i) => {
       const li = document.createElement('li'); li.className = 'prow';
-      li.innerHTML = `<input type="color" aria-label="Colour of ${p.name}" value="${hex(p.rgb)}"><input type="text" aria-label="Paint name" value=""><button class="rm" aria-label="Remove ${p.name}">×</button>`;
+      li.innerHTML = `<input type="color" value="${hex(p.rgb)}"><input type="text" aria-label="Paint name"><button class="rm" type="button">×</button>`;
       const [ci, ti, rm] = li.children;
       ti.value = p.name;
+      ci.setAttribute('aria-label', 'Colour of ' + p.name); rm.setAttribute('aria-label', 'Remove ' + p.name);
       ci.addEventListener('input', () => { p.rgb = fromHex(ci.value); savePaints(); });
       ti.addEventListener('change', () => { p.name = ti.value; savePaints(); });
-      rm.addEventListener('click', () => { state.paints.splice(i, 1); savePaints(); buildPaintList(); });
+      rm.addEventListener('click', () => {      // undo instead of a confirm dialog: easy to reverse
+        const removed = state.paints.splice(i, 1)[0]; savePaints(); buildPaintList();
+        undoToast(`Removed ${removed.name}`, () => { state.paints.splice(i, 0, removed); savePaints(); buildPaintList(); });
+      });
       ul.appendChild(li);
     });
+  }
+  function undoToast(msg, undo) {
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
+    t.innerHTML = `${esc(msg)} · <button type="button" class="textbtn" style="color:inherit">Undo</button>`;
+    $('button', t).onclick = () => { undo(); t.remove(); };
+    $('#toasts').appendChild(t);
+    setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 320); }, 5000);
   }
   buildPaintList();
 
   /* ---------- detail ---------- */
-  $('#remake').addEventListener('click', () => { if (state.source) { $('.tabs button[data-tab="colours"]').click(); run(); } });
+  $('#remake').addEventListener('click', () => { if (state.source) { openTab('colours'); run(); } });
 
   /* ---------- print & download ---------- */
   function outlineCanvas() {
@@ -295,16 +531,40 @@
     paint(c.getContext('2d'), r, { fillAll: true, done: new Set(), sel: null, lines: false });
     return c;
   }
-  $('#dlPng').addEventListener('click', () => {
-    if (!state.res) return;
-    outlineCanvas().toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'paint-by-numbers-outline.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
-  });
+  function keyCanvas() {
+    const r = state.res, W = 1240, rowH = 64, pad = 56, top = 130;
+    const c = document.createElement('canvas'); c.width = W; c.height = top + r.colours.length * rowH + pad + 40;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#1f1b16'; x.font = '600 40px Georgia, serif'; x.fillText('Colour key', pad, 80);
+    x.font = '22px system-ui, sans-serif'; x.fillStyle = '#6b6257';
+    x.fillText(`${r.colours.length} colours · ${r.regions.length} areas`, pad, 112);
+    r.colours.forEach((col, i) => {
+      const y = top + i * rowH;
+      x.fillStyle = '#1f1b16'; x.font = '700 30px Georgia, serif'; x.textAlign = 'right'; x.fillText(col.n, pad + 40, y + 42); x.textAlign = 'left';
+      x.fillStyle = `rgb(${col.rgb})`; x.fillRect(pad + 60, y + 12, 90, 40); x.strokeStyle = '#999'; x.lineWidth = 1; x.strokeRect(pad + 60.5, y + 12.5, 90, 40);
+      x.fillStyle = '#1f1b16'; x.font = '24px system-ui, sans-serif'; x.fillText(recipeText(col), pad + 172, y + 34);
+      x.fillStyle = '#6b6257'; x.font = '18px system-ui, sans-serif'; x.fillText(`${col.area}% of picture · ${hex(col.rgb)}`, pad + 172, y + 56);
+    });
+    x.fillStyle = '#6b6257'; x.font = '16px system-ui, sans-serif';
+    x.fillText('Made with Paint by Numbers · ' + SITE.replace('https://', '') + ' · mixing by Mixbox (CC BY-NC 4.0)', pad, c.height - 30);
+    return c;
+  }
+  function download(canvas, name) {
+    canvas.toBlob(b => {
+      if (!b) { toast('Could not create the image.', 'err'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Downloaded ' + name);
+    });
+  }
+  $('#dlPng').addEventListener('click', () => { if (state.res) download(outlineCanvas(), 'paint-by-numbers-outline.png'); });
+  $('#dlKey').addEventListener('click', () => { if (state.res) download(keyCanvas(), 'paint-by-numbers-colour-key.png'); });
   $('#print').addEventListener('click', () => {
     const r = state.res; if (!r) return;
     const win = window.open('', '_blank');
-    if (!win) { alert('Please allow pop-ups for this page to print.'); return; }
+    if (!win) { toast('Please allow pop‑ups for this page to print.', 'err'); return; }
     const land = r.w > r.h, size = `${state.paper} ${land ? 'landscape' : 'portrait'}`;
-    const rows = r.colours.map(c => `<tr><td class="n">${c.n}</td><td><span class="sw" style="background:rgb(${c.rgb})"></span></td><td>${recipeText(c)}<br><small>${c.area}% of picture</small></td></tr>`).join('');
+    const rows = r.colours.map(c => `<tr><td class="n">${c.n}</td><td><span class="sw" style="background:rgb(${c.rgb})"></span></td><td>${esc(recipeText(c))}<br><small>${c.area}% of picture</small></td></tr>`).join('');
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Paint by numbers — print</title><style>
       @page { size: ${size}; margin: 8mm; }
       body { margin: 0; font: 11px/1.35 system-ui, sans-serif; color: #111; }
@@ -323,10 +583,10 @@
       .prev { width: 38%; } .prev img { width: 100%; border: 1px solid #ccc; }
     </style></head><body>
       <div class="page"><div class="img"><img src="${outlineCanvas().toDataURL('image/png')}"></div>
-        <div class="cap">${r.colours.length} colours · ${r.regions.length} areas · print at 100% (actual size)</div></div>
+        <div class="cap">${r.colours.length} colours · ${r.regions.length} areas · print at 100% (actual size) · ${SITE.replace('https://', '')}</div></div>
       <div class="page"><h1>Colour key</h1><div class="key"><table>${rows}</table>
         <div class="prev"><img src="${finishedCanvas().toDataURL('image/jpeg', .9)}"><div class="cap">What it looks like when finished</div></div></div>
-        <div class="cap">Mixing predicted with Mixbox (CC BY-NC 4.0). Recipes are a starting point — compare with the swatch and adjust.</div></div>
+        <div class="cap">Made with Paint by Numbers by Mojtaba Alehosseini · Mixing predicted with Mixbox (CC BY-NC 4.0). Recipes are a starting point — compare with the swatch and adjust.</div></div>
       <script>window.onload = () => setTimeout(() => window.print(), 300);<\/script>
     </body></html>`);
     win.document.close();
