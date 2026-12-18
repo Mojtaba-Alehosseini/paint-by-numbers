@@ -34,6 +34,12 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
 | **Four views** | Numbers, Colours (the finished look), Photo, and Compare (a slider between photo and outline). |
 | **Print and export** | Print or save as PDF in A4 or A3 (outline page + colour key with a preview), or download the outline and the colour key as PNG. |
 | **Made for touch and keyboard** | Pinch to zoom and drag to move on a phone. On a computer: `←` `→` change colour, `N` next area, `D` done, `Esc` clear, `+` `−` `0` zoom. |
+| **Painting mode** | A full‑screen view for when your hands are busy: big buttons, a colour strip, “Mark done” jumps to the next colour, and the screen stays awake (where the browser allows it). Press `P` on a computer. |
+| **Crop and rotate** | Before converting, rotate the photo and crop it freely or to A‑paper portrait, landscape or square. You can come back to it later from *Detail & print*. |
+| **Edit colours** | Change a colour (the recipe follows your paints), merge two similar colours, or move a single area to another colour. Every edit can be undone. |
+| **Paint amounts** | A rough estimate of how many millilitres of each colour and each tube you need for your paper size (two thin coats). |
+| **Save and continue** | Your latest painting is kept on your device and offered on the start page. Save a small `.pbn` project file to continue on another device. |
+| **Install as an app** | Add it to your phone or computer like an app. After the first visit it also works offline. |
 | **Light and dark mode** | Follows your system automatically. The switch in the top bar overrides it; switching back to the system's mode returns to automatic. |
 | **Three languages** | English, Italian and Persian (right‑to‑left). Chosen automatically from your browser language or your device's time zone (no location request), and changeable from the top bar. The whole site switches, including print pages. |
 | **Samples to try** | 12 public‑domain pictures: easy ones (Mondrian, Hokusai’s *Red Fuji*, Monet, NASA’s *Blue Marble*) and famous paintings (*The Starry Night*, *The Great Wave*, *Girl with a Pearl Earring*, *The Kiss*…). Each opens with a suggested detail level. |
@@ -45,6 +51,12 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
   <img src="docs/screenshot-workspace.jpg" alt="The workspace on a computer: numbered picture with one colour highlighted, and the colour list with mixing recipes" width="78%">
   &nbsp;
   <img src="docs/screenshot-phone.jpg" alt="The workspace on a phone: picture stays at the top while you scroll the colour list" width="19%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshot-painting.jpg" alt="Painting mode: full-screen picture, colour strip and big buttons" width="48%">
+  &nbsp;
+  <img src="docs/screenshot-crop.jpg" alt="Crop and rotate before converting" width="48%">
 </p>
 
 <p align="center">
@@ -146,6 +158,8 @@ js/paints.js            ready-made paint sets
 js/guide.js             "Start painting" guide (English, Italian, Persian)
 js/i18n.js              translations for the whole site
 js/samples.js           list of sample pictures
+sw.js                   offline cache (service worker)
+manifest.webmanifest    app install settings
 samples/                public-domain sample images
 img/                    glass effect map
 vendor/mixbox/          Mixbox pigment-mixing library (CC BY-NC 4.0)

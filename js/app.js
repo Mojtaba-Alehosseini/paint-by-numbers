@@ -108,7 +108,7 @@
       const b = e.target.closest('button'); if (!b) return;
       const name = seg.dataset.bind, v = b.dataset.v;
       if (name === 'quality') { state.quality = v; state.colours = QUALITY[v].colours; store.set('quality', v); syncColours(); }
-      if (name === 'paper') { state.paper = v; store.set('paper', v); }
+      if (name === 'paper') { state.paper = v; store.set('paper', v); if (state.res) buildColourList(); }
       if (name === 'view') { setView(v); return; }
       syncSeg(name, v);
     });
@@ -178,11 +178,13 @@
       const blob = await r.blob();
       state.quality = x.level; state.colours = QUALITY[x.level].colours; store.set('quality', x.level);
       syncSeg('quality', x.level); syncColours();
-      openFile(blob);
+      openFile(blob, { skipCrop: true, name: title });
     } catch (e) { toast(t('err.sample'), 'err'); }
   }
 
-  async function openFile(f) {
+  // a user photo goes through the crop/rotate step first; samples open directly
+  async function openFile(f, opts = {}) {
+    if (/\.pbn$/i.test(f.name || '') || f.type === 'application/json') { openProjectFile(f); return; }
     if (f.type && !f.type.startsWith('image/')) { toast(t('err.notImage'), 'err'); return; }
     let img;
     try { img = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
@@ -190,11 +192,15 @@
       try { img = await loadViaImg(f); }
       catch (e2) { toast(t('err.open'), 'err'); return; }
     }
-    state.source = img;
+    const name = opts.name || (f.name ? f.name.replace(/\.[^.]+$/, '') : '');
+    const start = src => { state.original = img; state.source = src; state.name = name; showWork(); run(); };
+    if (opts.skipCrop) start(img); else openCropper(img, start);
+  }
+  function showWork() {
+    if (document.body.classList.contains('painting')) exitPaint();
     $('#start').hidden = true; $('#work').hidden = false; $('#newPhoto').hidden = false;
     document.body.classList.add('in-work');
     window.scrollTo(0, 0);
-    run();
   }
   function loadViaImg(f) {
     return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
@@ -244,20 +250,24 @@
     return h.toString(36);
   }
 
-  function onResult(r) {
-    r.quality = state.quality;
-    state.res = r; state.sel = null; state.areas = []; state.areaIdx = -1;
-    state.key = fingerprint(r);
-    state.done = new Set(store.get('done.' + state.key, []));
-    const { w, h, labels } = r, edge = new Uint8Array(w * h);
+  function computeEdges() {
+    const { w, h, labels } = state.res, edge = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const k = y * w + x, v = labels[k];
       if ((x + 1 < w && labels[k + 1] !== v) || (y + 1 < h && labels[k + w] !== v) || (x > 0 && labels[k - 1] !== v) || (y > 0 && labels[k - w] !== v)) edge[k] = 1;
     }
     state.edge = edge;
-    cv.width = w; cv.height = h;
+  }
+  function onResult(r, opts = {}) {
+    if (!r.quality) r.quality = state.quality;
+    state.res = r; state.sel = null; state.areas = []; state.areaIdx = -1; state.tapPx = null;
+    state.key = opts.key || fingerprint(r);
+    state.done = new Set(opts.done || store.get('done.' + state.key, []));
+    computeEdges();
+    cv.width = r.w; cv.height = r.h;
     buildColourList(); updateProgress(); updateSelbar(); fit(); render(); setStatus('');
-    if (state.done.size) toast(t('toast.welcome', { n: state.done.size }));
+    if (state.done.size && !opts.quiet) toast(t('toast.welcome', { n: state.done.size }));
+    scheduleSave();
   }
 
   /* ---------- colour list ---------- */
@@ -283,7 +293,7 @@
       li.className = 'crow' + (state.done.has(c.n) ? ' isdone' : ''); li.dataset.n = c.n; li.tabIndex = 0;
       li.setAttribute('aria-label', t('row.label', { n: c.n, r: recipeText(c) }));
       li.innerHTML = `<span class="n">${c.n}</span><span class="sw" style="background:rgb(${c.rgb})"></span>
-        <span class="rec"><span dir="auto">${esc(recipeText(c))}</span><small>${esc(cnt === 1 ? t('row.area1') : t('row.areas', { n: cnt }))} · ${pct(c.area)} · <span dir="ltr">${hex(c.rgb)}</span></small></span>
+        <span class="rec"><span dir="auto">${esc(recipeText(c))}</span><small>${esc(cnt === 1 ? t('row.area1') : t('row.areas', { n: cnt }))} · ${pct(c.area)} · ${esc(fmtMl(mlFor(c)))}</small></span>
         <label class="check" title="${esc(t('row.doneTitle'))}"><input type="checkbox" aria-label="${esc(t('row.done', { n: c.n }))}"${state.done.has(c.n) ? ' checked' : ''}><span></span></label>`;
       const cb = $('input', li);
       cb.addEventListener('change', () => setDone(c.n, cb.checked));
@@ -293,12 +303,19 @@
       list.appendChild(li);
     });
     // paints you will use
+    // paints you will use, with a rough amount of each tube
     const used = new Map();
-    if (hasRec) r.colours.forEach(c => c.recipe.forEach(p => used.set(p.name, (used.get(p.name) || 0) + 1)));
+    if (hasRec) r.colours.forEach(c => {
+      const tot = c.recipe.reduce((a, p) => a + p.parts, 0), ml = mlFor(c);
+      c.recipe.forEach(p => { const u = used.get(p.name) || { k: 0, ml: 0 }; u.k++; u.ml += ml * p.parts / tot; used.set(p.name, u); });
+    });
     const pal = new Map(state.paints.map(p => [p.name, p.rgb]));
     $('#used').hidden = !used.size;
-    $('#usedList').innerHTML = [...used.entries()].sort((a, b) => b[1] - a[1])
-      .map(([name, k]) => `<li><i style="background:${pal.has(name) ? hex(pal.get(name)) : '#ccc'}"></i>${esc(name)} <em>×${N(k)}</em></li>`).join('');
+    $('#usedList').innerHTML = [...used.entries()].sort((a, b) => b[1].ml - a[1].ml)
+      .map(([name, u]) => `<li><i style="background:${pal.has(name) ? hex(pal.get(name)) : '#ccc'}"></i><span dir="auto">${esc(name)}</span> <em>${esc(fmtMl(u.ml))}</em></li>`).join('');
+    const total = r.colours.reduce((a, c) => a + mlFor(c), 0);
+    $('#mlNote').textContent = t('ml.total', { v: fmtNum(total) }) + ' ' + t('ml.note', { paper: state.paper });
+    if (typeof buildStrip === 'function') buildStrip();
   }
 
   function setDone(n, on) {
@@ -306,7 +323,7 @@
     store.set('done.' + state.key, [...state.done]);
     const li = $(`.crow[data-n="${n}"]`);
     if (li) { li.classList.toggle('isdone', on); $('input', li).checked = on; }
-    updateProgress(); updateSelbar(); render();
+    updateProgress(); updateSelbar(); render(); buildStrip(); scheduleSave();
     if (on && state.done.size === state.res.colours.length) toast(t('toast.allDone'));
   }
   function updateProgress() {
@@ -354,7 +371,16 @@
   }
   $('#nextArea').addEventListener('click', () => goArea(state.areaIdx + 1));
   $('#prevArea').addEventListener('click', () => goArea(state.areaIdx - 1));
-  $('#selDone').addEventListener('click', () => { if (state.sel) setDone(state.sel, !state.done.has(state.sel)); });
+  $('#selDone').addEventListener('click', () => {
+    if (!state.sel) return;
+    const on = !state.done.has(state.sel);
+    setDone(state.sel, on);
+    if (on && document.body.classList.contains('painting')) nextUndone();
+  });
+  function nextUndone() {
+    const cs = state.res.colours, i = cs.findIndex(c => c.n === state.sel);
+    for (let k = 1; k <= cs.length; k++) { const c = cs[(i + k) % cs.length]; if (!state.done.has(c.n)) { select(c.n, true); return; } }
+  }
   $('#selClose').addEventListener('click', () => select(null));
   function setStatus(msg) {
     const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
@@ -483,6 +509,8 @@
     const x = Math.floor((cx - b.left) / b.width * r.w), y = Math.floor((cy - b.top) / b.height * r.h);
     if (x < 0 || y < 0 || x >= r.w || y >= r.h) return;
     const n = r.labels[y * r.w + x];
+    state.tapPx = { x, y };
+    if (state.sel === n && document.body.classList.contains('painting')) return;   // keep the colour while painting
     select(state.sel === n ? null : n, false);
     const li = $(`.crow[data-n="${n}"]`); if (li && state.sel) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -499,7 +527,8 @@
     else if (k === 'ArrowLeft' || (k === 'ArrowUp' && e.target === document.body)) { e.preventDefault(); select(ns[(cur - 1 + ns.length) % ns.length], true); focusRow(); }
     else if (k === 'n' || k === 'N') { if (state.sel) goArea(state.areaIdx + (e.shiftKey ? -1 : 1)); }
     else if (k === 'd' || k === 'D') { if (state.sel) setDone(state.sel, !state.done.has(state.sel)); }
-    else if (k === 'Escape') { if (state.sel) select(null); }
+    else if (k === 'Escape') { if (state.sel) select(null); else if (document.body.classList.contains('painting')) exitPaint(); }
+    else if (k === 'p' || k === 'P') { document.body.classList.contains('painting') ? exitPaint() : enterPaint(); }
     else if (k === '+' || k === '=') zoomBy(1.5);
     else if (k === '-') zoomBy(1 / 1.5);
     else if (k === '0') fit();
@@ -572,12 +601,14 @@
     setTheme(currentTheme(), false); showNote(); buildPaintList(); buildSamples(); syncColours();
     if (state.res) { buildColourList(); $$('.crow').forEach(li => li.classList.toggle('sel', +li.dataset.n === state.sel)); updateProgress(); updateSelbar(); }
     setStatus(state.sel ? '' : null);
-    $('#selDone').textContent = t('sel.markDone');
+    if (state.res) updateSelbar(); else $('#selDone').textContent = t('sel.markDone');
+    buildStrip(); if (!$('#start').hidden) showContinue();
   }
   document.addEventListener('langchange', onLang);
 
   /* ---------- detail ---------- */
   $('#remake').addEventListener('click', () => { if (state.source) { openTab('colours'); run(); } });
+  $('#cropAgain').addEventListener('click', () => { if (state.original) openCropper(state.original, src => { state.source = src; openTab('colours'); run(); }); });
 
   /* ---------- print & download ---------- */
   function outlineCanvas() {
@@ -657,5 +688,381 @@
     </body></html>`);
     win.document.close();
   });
+
+  /* =====================================================================
+     1. Painting mode: full screen, big controls, screen stays awake
+     ===================================================================== */
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) { /* not allowed: fine */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.classList.contains('painting')) keepAwake(); });
+  function enterPaint() {
+    if (!state.res) return;
+    document.body.classList.add('painting');
+    const el = document.documentElement;
+    if (el.requestFullscreen && !matchMedia('(display-mode: standalone)').matches) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    keepAwake();
+    if (!state.sel) { const c = state.res.colours.find(c => !state.done.has(c.n)) || state.res.colours[0]; select(c.n, false); }
+    buildStrip();
+    requestAnimationFrame(() => { fit(); $('#exitPaint').focus({ focusVisible: false }); });
+  }
+  function exitPaint() {
+    document.body.classList.remove('painting');
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    requestAnimationFrame(fit);
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('painting')) exitPaint(); });
+  $('#paintModeBtn').addEventListener('click', enterPaint);
+  $('#exitPaint').addEventListener('click', exitPaint);
+
+  // colour strip (visible in painting mode)
+  function buildStrip() {
+    const el = $('#pstrip'); if (!state.res) { el.innerHTML = ''; return; }
+    el.innerHTML = state.res.colours.map(c => `<button type="button" class="pchip${state.done.has(c.n) ? ' isdone' : ''}" data-n="${c.n}" aria-pressed="${state.sel === c.n}" aria-label="${esc(t('row.label', { n: c.n, r: recipeText(c) }))}"><i style="background:rgb(${c.rgb})"></i><b>${c.n}</b></button>`).join('');
+    const cur = $('.pchip[aria-pressed="true"]', el);
+    if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  $('#pstrip').addEventListener('click', e => { const b = e.target.closest('.pchip'); if (b) select(+b.dataset.n, true); });
+  const _select = select;
+  select = function (n, scrollTo) { _select(n, scrollTo); buildStrip(); };   // eslint-disable-line no-func-assign
+
+  /* =====================================================================
+     2. Save and continue: project files + automatic save on this device
+     ===================================================================== */
+  const idb = {
+    db: null,
+    open() {
+      if (!('indexedDB' in window)) return Promise.reject(new Error('no indexedDB'));
+      return this.db || (this.db = new Promise((res, rej) => {
+        const q = indexedDB.open('pbn', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('kv');
+        q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+      }));
+    },
+    async run(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', mode); const q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }); },
+    get(k) { return this.run('readonly', s => s.get(k)); },
+    set(k, v) { return this.run('readwrite', s => s.put(v, k)); },
+    del(k) { return this.run('readwrite', s => s.delete(k)); },
+  };
+  // labels -> run-length bytes (value, varint run) -> gzip when the browser can
+  function rle(labels) {
+    const out = []; const n = labels.length; let i = 0;
+    while (i < n) { const v = labels[i]; let j = i + 1; while (j < n && labels[j] === v) j++; let run = j - i; out.push(v); while (run >= 128) { out.push((run & 127) | 128); run >>>= 7; } out.push(run); i = j; }
+    return new Uint8Array(out);
+  }
+  function unrle(bytes, n) {
+    const out = new Uint8Array(n); let p = 0, i = 0;
+    while (i < bytes.length && p < n) { const v = bytes[i++]; let run = 0, sh = 0, b; do { b = bytes[i++]; run |= (b & 127) << sh; sh += 7; } while (b & 128); out.fill(v, p, Math.min(n, p + run)); p += run; }
+    if (p !== n) throw new Error('size');
+    return out;
+  }
+  async function zip(bytes, dir) {
+    const S = dir === 'gz' ? window.CompressionStream : window.DecompressionStream;
+    if (!S) return null;
+    const st = new Blob([bytes]).stream().pipeThrough(new S('gzip'));
+    return new Uint8Array(await new Response(st).arrayBuffer());
+  }
+  const toB64 = bytes => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(new Blob([bytes])); });
+  const fromB64 = async b64 => new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + b64)).arrayBuffer());
+  function thumbData() {
+    const r = state.res, s = 200 / Math.max(r.w, r.h), c = document.createElement('canvas');
+    c.width = Math.round(r.w * s); c.height = Math.round(r.h * s);
+    c.getContext('2d').drawImage(finishedCanvas(), 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .8);
+  }
+  async function projectData() {
+    const r = state.res, raw = rle(r.labels), gz = await zip(raw, 'gz').catch(() => null);
+    return {
+      app: 'paint-by-numbers', v: 1, saved: new Date().toISOString(), name: state.name || '',
+      w: r.w, h: r.h, quality: r.quality, colours: r.colours, regions: r.regions, key: state.key,
+      done: [...state.done], paper: state.paper, paints: state.paints, usePaints: state.usePaints,
+      enc: gz ? 'rle+gzip' : 'rle', labels: await toB64(gz || raw),
+      photo: state.photo.toDataURL('image/jpeg', .86), thumb: thumbData(),
+    };
+  }
+  let saveTimer = null;
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => { if (!state.res) return; try { await idb.set('last', await projectData()); } catch (e) { /* storage full or blocked: the file save still works */ } }, 900);
+  }
+  async function loadProject(p) {
+    if (!p || p.app !== 'paint-by-numbers' || !p.w || !p.h || !p.labels || !Array.isArray(p.colours)) throw new Error('bad');
+    let bytes = await fromB64(p.labels);
+    if (p.enc === 'rle+gzip') { const u = await zip(bytes, 'gunzip'); if (!u) throw new Error('gzip'); bytes = u; }
+    const labels = unrle(bytes, p.w * p.h);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = p.photo; });
+    const pc = document.createElement('canvas'); pc.width = p.w; pc.height = p.h; pc.getContext('2d').drawImage(img, 0, 0, p.w, p.h);
+    state.photo = pc; state.source = pc; state.original = pc; state.name = p.name || '';
+    if (Array.isArray(p.paints) && p.paints.length) { state.paints = p.paints; savePaints(); buildPaintList(); }
+    if (p.paper) { state.paper = p.paper; syncSeg('paper', p.paper); }
+    if (p.quality && QUALITY[p.quality]) { state.quality = p.quality; syncSeg('quality', p.quality); state.colours = p.colours.length; syncColours(); }
+    showWork();
+    onResult({ w: p.w, h: p.h, labels, colours: p.colours, regions: p.regions, quality: p.quality }, { done: p.done || [], key: p.key, quiet: true });
+    toast(t('proj.progress', { d: state.done.size, n: p.colours.length }));
+  }
+  async function openProjectFile(f) {
+    toast(t('proj.loading'));
+    try { await loadProject(JSON.parse(await f.text())); } catch (e) { console.error(e); toast(t('proj.bad'), 'err'); }
+  }
+  const slug = s => (s || 'painting').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'painting';
+  $('#saveProj').addEventListener('click', async () => {
+    if (!state.res) return;
+    const name = slug(state.name) + '.pbn';
+    const blob = new Blob([JSON.stringify(await projectData())], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(t('proj.saved', { f: name }));
+  });
+  const projFile = $('#projFile');
+  ['#openProjectBtn', '#openProj2'].forEach(id => $(id).addEventListener('click', () => projFile.click()));
+  projFile.addEventListener('change', () => { if (projFile.files[0]) openProjectFile(projFile.files[0]); projFile.value = ''; });
+
+  // "continue where you left off" on the start screen
+  async function showContinue() {
+    let p = null; try { p = await idb.get('last'); } catch (e) { return; }
+    const card = $('#continueCard');
+    if (!p || !p.colours) { card.hidden = true; return; }
+    $('#continueThumb').src = p.thumb || '';
+    $('#continueName').textContent = p.name || t('proj.untitled');
+    $('#continueSub').textContent = t('proj.progress', { d: (p.done || []).length, n: p.colours.length });
+    card.hidden = false;
+    $('#continueBtn').onclick = () => loadProject(p).catch(() => toast(t('proj.bad'), 'err'));
+    $('#forgetBtn').onclick = async () => {
+      card.hidden = true;
+      try { await idb.del('last'); } catch (e) { /* ignore */ }
+      undoToast(t('proj.forgotten'), async () => { try { await idb.set('last', p); } catch (e) { /* ignore */ } showContinue(); });
+    };
+  }
+  showContinue();
+
+  /* =====================================================================
+     3. Paint amount (rough): area on paper × two thin coats
+     ===================================================================== */
+  const PAPER_MM = { A4: [210, 297], A3: [297, 420] };
+  const CM2_PER_ML = 100, COATS = 2, WASTE = 1.3;       // ~0.1 mm wet film per coat, plus palette waste
+  function pictureCm2() {
+    const r = state.res, [a, b] = PAPER_MM[state.paper] || PAPER_MM.A4;
+    const [pw, ph] = r.w > r.h ? [b, a] : [a, b];
+    const W = pw - 16, H = ph - 22, s = Math.min(W / r.w, H / r.h);
+    return (r.w * s) * (r.h * s) / 100;
+  }
+  function mlFor(c) { return c.area / 100 * pictureCm2() * COATS / CM2_PER_ML * WASTE; }
+  function fmtNum(v) { const x = v < 10 ? Math.round(v * 10) / 10 : Math.round(v); return I18N.lang === 'it' ? String(x).replace('.', ',') : I18N.lang === 'fa' ? N(x).replace('.', '٫') : String(x); }
+  function fmtMl(v) { return v < 0.5 ? t('ml.less') : '≈ ' + t('ml.unit', { v: fmtNum(v) }); }
+
+  /* =====================================================================
+     4. Crop and rotate before converting
+     ===================================================================== */
+  const crop = { img: null, rot: 0, aspect: 'free', full: null, rect: null, cw: 0, ch: 0, done: null, prevFocus: null };
+  const ASPECT = { free: 0, portrait: 210 / 297, landscape: 297 / 210, square: 1 };
+  function rotatedCanvas(img, rot, maxDim) {
+    const s = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.round(img.width * s), h = Math.round(img.height * s);
+    const c = document.createElement('canvas');
+    c.width = rot % 180 ? h : w; c.height = rot % 180 ? w : h;
+    const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(img, -w / 2, -h / 2, w, h);
+    return c;
+  }
+  function openCropper(img, done) {
+    crop.img = img; crop.rot = 0; crop.done = done; crop.prevFocus = document.activeElement;
+    setAspect('free', false);
+    $('#cropper').hidden = false; document.body.classList.add('cropping');
+    requestAnimationFrame(() => { layoutCrop(true); $('#cropApply').focus({ focusVisible: false }); });
+  }
+  function closeCropper() { $('#cropper').hidden = true; document.body.classList.remove('cropping'); if (crop.prevFocus && crop.prevFocus.focus) crop.prevFocus.focus(); }
+  function layoutCrop(reset) {
+    crop.full = rotatedCanvas(crop.img, crop.rot, 1600);
+    const cv2 = $('#cropCanvas'), stage = $('#cropStage');
+    cv2.width = crop.full.width; cv2.height = crop.full.height; cv2.getContext('2d').drawImage(crop.full, 0, 0);
+    const s = Math.min((stage.clientWidth - 32) / crop.full.width, (stage.clientHeight - 32) / crop.full.height);
+    crop.cw = Math.round(crop.full.width * s); crop.ch = Math.round(crop.full.height * s);
+    const fr = $('#cropFrame'); fr.style.width = crop.cw + 'px'; fr.style.height = crop.ch + 'px';
+    if (reset || !crop.rect) resetRect(); else clampRect();
+    drawRect();
+  }
+  function resetRect() {
+    const a = ASPECT[crop.aspect];
+    let w = crop.cw, h = crop.ch;
+    if (a) { if (w / h > a) w = h * a; else h = w / a; }
+    crop.rect = { x: (crop.cw - w) / 2, y: (crop.ch - h) / 2, w, h };
+  }
+  function clampRect() {
+    const r = crop.rect; r.w = Math.min(r.w, crop.cw); r.h = Math.min(r.h, crop.ch);
+    r.x = Math.max(0, Math.min(crop.cw - r.w, r.x)); r.y = Math.max(0, Math.min(crop.ch - r.h, r.y));
+  }
+  function drawRect() { const r = crop.rect, el = $('#cropRect'); el.style.transform = `translate(${r.x}px, ${r.y}px)`; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; }
+  function setAspect(a, apply = true) {
+    crop.aspect = a;
+    $$('#cropAspect button').forEach(b => { const on = b.dataset.a === a; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    if (apply) { resetRect(); drawRect(); }
+  }
+  $('#cropAspect').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setAspect(b.dataset.a); });
+  $('#rotL').addEventListener('click', () => { crop.rot = (crop.rot + 270) % 360; layoutCrop(true); });
+  $('#rotR').addEventListener('click', () => { crop.rot = (crop.rot + 90) % 360; layoutCrop(true); });
+  $('#cropReset').addEventListener('click', () => { crop.rot = 0; setAspect('free', false); layoutCrop(true); });
+  $('#cropCancel').addEventListener('click', closeCropper);
+  $('#cropper').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeCropper(); }
+    if (e.target === $('#cropRect') && e.key.startsWith('Arrow')) {
+      e.preventDefault(); const d = e.shiftKey ? 20 : 4, r = crop.rect;
+      if (e.key === 'ArrowLeft') r.x -= d; if (e.key === 'ArrowRight') r.x += d; if (e.key === 'ArrowUp') r.y -= d; if (e.key === 'ArrowDown') r.y += d;
+      clampRect(); drawRect();
+    }
+  });
+  window.addEventListener('resize', () => { if (!$('#cropper').hidden) layoutCrop(false); });
+  let cdrag = null;
+  $('#cropRect').addEventListener('pointerdown', e => {
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId);
+    cdrag = { h: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, r: { ...crop.rect } };
+  });
+  $('#cropRect').addEventListener('pointermove', e => {
+    if (!cdrag) return;
+    const dx = e.clientX - cdrag.sx, dy = e.clientY - cdrag.sy, o = cdrag.r, a = ASPECT[crop.aspect], MIN = 32;
+    if (cdrag.h === 'move') { crop.rect = { ...o, x: o.x + dx, y: o.y + dy }; clampRect(); drawRect(); return; }
+    // the opposite corner stays fixed
+    const left = cdrag.h[1] === 'l', top = cdrag.h[0] === 't';
+    const ax = left ? o.x + o.w : o.x, ay = top ? o.y + o.h : o.y;
+    let px = Math.max(0, Math.min(crop.cw, (left ? o.x : o.x + o.w) + dx));
+    let py = Math.max(0, Math.min(crop.ch, (top ? o.y : o.y + o.h) + dy));
+    let w = Math.max(MIN, Math.abs(px - ax)), h = Math.max(MIN, Math.abs(py - ay));
+    if (a) {
+      if (w / h > a) w = h * a; else h = w / a;
+      const maxW = left ? ax : crop.cw - ax, maxH = top ? ay : crop.ch - ay;
+      if (w > maxW) { w = maxW; h = w / a; } if (h > maxH) { h = maxH; w = h * a; }
+    } else { w = Math.min(w, left ? ax : crop.cw - ax); h = Math.min(h, top ? ay : crop.ch - ay); }
+    crop.rect = { x: left ? ax - w : ax, y: top ? ay - h : ay, w, h }; drawRect();
+  });
+  const endCrop = () => { cdrag = null; };
+  $('#cropRect').addEventListener('pointerup', endCrop); $('#cropRect').addEventListener('pointercancel', endCrop);
+  $('#cropApply').addEventListener('click', () => {
+    const big = rotatedCanvas(crop.img, crop.rot, 4000), f = big.width / crop.cw, r = crop.rect;
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(r.w * f)); out.height = Math.max(1, Math.round(r.h * f));
+    out.getContext('2d').drawImage(big, Math.round(r.x * f), Math.round(r.y * f), out.width, out.height, 0, 0, out.width, out.height);
+    const done = crop.done; closeCropper(); done(out);
+  });
+
+  /* =====================================================================
+     5. Edit colours: change, merge, move one area (with undo)
+     ===================================================================== */
+  let ew = null, reqId = 0; const pending = new Map();
+  function callWorker(msg) {
+    if (!ew) {
+      ew = new Worker('js/engine.worker.js');
+      ew.onmessage = e => { const m = e.data, p = pending.get(m.id); if (!p) return; pending.delete(m.id); m.type === 'error' ? p.rej(new Error(m.message)) : p.res(m); };
+    }
+    const id = ++reqId;
+    return new Promise((res, rej) => { pending.set(id, { res, rej }); ew.postMessage({ ...msg, id }); });
+  }
+  function snapshot() { const r = state.res; return { labels: r.labels.slice(), colours: JSON.parse(JSON.stringify(r.colours)), regions: r.regions, done: [...state.done], sel: state.sel }; }
+  function restore(sn) { const r = state.res; r.labels = sn.labels; r.colours = sn.colours; r.regions = sn.regions; state.done = new Set(sn.done); afterEdit(sn.sel); }
+  // drop empty colours and keep numbers 1..k without gaps
+  function compact() {
+    const r = state.res, n = r.labels.length, cnt = new Map();
+    for (let k = 0; k < n; k++) cnt.set(r.labels[k], (cnt.get(r.labels[k]) || 0) + 1);
+    const keep = r.colours.filter(c => cnt.get(c.n));
+    const map = new Uint8Array(256); keep.forEach((c, i) => { map[c.n] = i + 1; });
+    for (let k = 0; k < n; k++) r.labels[k] = map[r.labels[k]];
+    state.done = new Set([...state.done].filter(d => map[d]).map(d => map[d]));
+    const sel = state.sel && map[state.sel] ? map[state.sel] : null;
+    r.colours = keep.map(c => ({ ...c, n: map[c.n], area: Math.round(1000 * cnt.get(c.n) / n) / 10 }));
+    return { map, sel };
+  }
+  function afterEdit(sel) {
+    computeEdges(); buildColourList(); updateProgress();
+    state.sel = null; select(sel && state.res.colours.some(c => c.n === sel) ? sel : null, false);
+    scheduleSave();
+  }
+  async function relabelled(sel, msg, sn) {
+    busy(true, t('busy.prepare') + '…', 60);
+    try {
+      const r = state.res, m = await callWorker({ type: 'regions', w: r.w, h: r.h, labels: r.labels.slice() });
+      r.regions = m.regions; busy(false); afterEdit(sel);
+      undoToast(msg, () => restore(sn));
+    } catch (e) { busy(false); restore(sn); toast(t('edit.fail'), 'err'); }
+  }
+  function mergeInto(a, b) {
+    const sn = snapshot(), L = state.res.labels;
+    for (let k = 0; k < L.length; k++) if (L[k] === a) L[k] = b;
+    state.done.delete(a);
+    const { map } = compact();
+    relabelled(map[b], t('edit.merged', { a, b }), sn);
+  }
+  function moveArea(px, b) {
+    const r = state.res, L = r.labels, w = r.w, h = r.h, s0 = px.y * w + px.x, a = L[s0];
+    if (a === b) return;
+    const sn = snapshot(), stack = [s0]; L[s0] = b;
+    while (stack.length) {
+      const k = stack.pop(), x = k % w;
+      if (x > 0 && L[k - 1] === a) { L[k - 1] = b; stack.push(k - 1); }
+      if (x < w - 1 && L[k + 1] === a) { L[k + 1] = b; stack.push(k + 1); }
+      if (k >= w && L[k - w] === a) { L[k - w] = b; stack.push(k - w); }
+      if (k < w * h - w && L[k + w] === a) { L[k + w] = b; stack.push(k + w); }
+    }
+    const { map, sel } = compact();
+    relabelled(sel || map[b], t('edit.moved', { b: map[b] }), sn);
+  }
+  async function changeColour(n, rgb) {
+    const sn = snapshot(), c = state.res.colours.find(c => c.n === n);
+    const paints = state.usePaints ? state.paints.filter(p => p.name.trim()) : [];
+    try {
+      const m = await callWorker({ type: 'recipe', rgb, paints: paints.length >= 2 && c.recipe ? paints : [] });
+      c.rgb = m.rgb.map(v => v | 0); c.recipe = m.recipe; c.de = m.de;
+      afterEdit(n); undoToast(t('edit.changed', { n }), () => restore(sn));
+    } catch (e) { toast(t('edit.fail'), 'err'); }
+  }
+  // the area to move: the last tapped spot if it is this colour, else the area being stepped through
+  function moveTarget() {
+    const r = state.res, n = state.sel;
+    if (state.tapPx && r.labels[state.tapPx.y * r.w + state.tapPx.x] === n) return state.tapPx;
+    if (state.areaIdx >= 0 && state.areas[state.areaIdx]) { const [x, y] = state.areas[state.areaIdx]; return { x: Math.round(x), y: Math.round(y) }; }
+    return null;
+  }
+  const editDlg = $('#editDlg');
+  function swatchButtons(n, onPick) {
+    return state.res.colours.filter(c => c.n !== n).map(c => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch-btn';
+      b.innerHTML = `<i style="background:rgb(${c.rgb})"></i><b>${c.n}</b>`;
+      b.setAttribute('aria-label', t('row.label', { n: c.n, r: recipeText(c) }));
+      b.addEventListener('click', () => { editDlg.close(); onPick(c.n); });
+      return b;
+    });
+  }
+  $('#selEdit').addEventListener('click', () => {
+    const n = state.sel; if (!n) return;
+    const c = state.res.colours.find(c => c.n === n);
+    $('#editTitle').textContent = t('edit.title', { n });
+    $('#editColour').value = hex(c.rgb);
+    $('#mergeHint').textContent = t('edit.mergeHint', { n });
+    $('#mergeList').replaceChildren(...swatchButtons(n, b => mergeInto(n, b)));
+    const tgt = moveTarget();
+    $('#moveHint').textContent = tgt ? t('edit.moveHint') : t('edit.moveNone');
+    $('#moveList').replaceChildren(...(tgt ? swatchButtons(n, b => moveArea(tgt, b)) : []));
+    editDlg.showModal();
+  });
+  $('#editApply').addEventListener('click', () => { const n = state.sel; editDlg.close(); if (n) changeColour(n, fromHex($('#editColour').value)); });
+  editDlg.addEventListener('click', e => { if (e.target === editDlg) editDlg.close(); });
+
+  /* =====================================================================
+     6. Install as an app (PWA) + offline
+     ===================================================================== */
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  let installEvt = null;
+  const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!isStandalone()) $('#installBtn').hidden = false; });
+  if (isIOS && !isStandalone()) $('#installBtn').hidden = false;
+  $('#installBtn').addEventListener('click', async () => {
+    if (installEvt) { installEvt.prompt(); const c = await installEvt.userChoice.catch(() => null); installEvt = null; if (c && c.outcome === 'accepted') $('#installBtn').hidden = true; }
+    else if (isIOS) {
+      const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t('pwa.ios');
+      $('#toasts').appendChild(el); setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 320); }, 9000);
+    }
+  });
+  window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; toast(t('pwa.installed')); });
+
   I18N.set(I18N.lang);
 })();

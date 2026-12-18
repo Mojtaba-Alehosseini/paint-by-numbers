@@ -222,8 +222,32 @@ function mergeSmall(lab, w, h, rmin, amin) {
 }
 
 /* ---------- main ---------- */
+// number positions for an edited label map (values are the colour numbers)
+function regionsFor(lab, w, h) {
+  const n = w * h, { comp, color, nc } = components(lab, w, h);
+  const dist = innerDistance(comp, w, h);
+  const best = new Float32Array(nc), bpos = new Int32Array(nc);
+  for (let k = 0; k < n; k++) { const c = comp[k]; if (dist[k] > best[c]) { best[c] = dist[k]; bpos[c] = k; } }
+  const regions = []; for (let c = 0; c < nc; c++) regions.push([bpos[c] % w, Math.floor(bpos[c] / w), color[c], Math.round(best[c] * 10) / 10]);
+  return regions;
+}
+
 self.onmessage = (ev) => {
   const m = ev.data;
+  if (m.type === 'regions') {
+    try { self.postMessage({ type: 'regions', id: m.id, regions: regionsFor(m.labels, m.w, m.h) }); }
+    catch (e) { post('error', { id: m.id, message: e && e.message ? e.message : String(e) }); }
+    return;
+  }
+  if (m.type === 'recipe') {
+    try {
+      const lab = rgbToLab(m.rgb[0], m.rgb[1], m.rgb[2]);
+      if (!m.paints || m.paints.length < 2) { self.postMessage({ type: 'recipe', id: m.id, rgb: m.rgb, recipe: null, de: 0 }); return; }
+      const recipes = buildRecipes(m.paints), s = snapToRecipe(lab, recipes), r = recipes[s.i];
+      self.postMessage({ type: 'recipe', id: m.id, rgb: r.rgb, de: Math.round(s.de * 10) / 10, recipe: r.idx.map((pi, k) => ({ name: m.paints[pi].name, parts: r.parts[k] })) });
+    } catch (e) { post('error', { id: m.id, message: e && e.message ? e.message : String(e) }); }
+    return;
+  }
   if (m.type !== 'process') return;
   try {
     const { w, h, rgba, settings, paints } = m, n = w * h;
