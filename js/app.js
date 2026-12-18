@@ -454,7 +454,7 @@
 
   /* ---------- keyboard shortcuts ---------- */
   document.addEventListener('keydown', e => {
-    if (!state.res || $('#work').hidden || aboutDlg.open) return;
+    if (!state.res || $('#work').hidden || document.querySelector('dialog[open]')) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (['input', 'select', 'textarea'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
     const ns = state.res.colours.map(c => c.n);

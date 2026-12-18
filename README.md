@@ -57,6 +57,52 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
 4. Open **Detail & print** and print the outline and the colour key. At a print shop, ask for 250–300 g card at 100% size.
 5. Paint! Use the app next to you to find each colour's areas and to tick off what you finish.
 
+## Start painting
+
+New to painting? This is all you need for a first painting. (Also on the website, in English, Italian and Persian.)
+
+| | |
+|---|---|
+| **Paper** | Heavy card or acrylic paper, 250–300 g/m², A4. Print the outline on it or trace it. Normal printer paper curls when wet. |
+| **Paint** | A student acrylic set with 10–12 tubes, plus one large tube of white. |
+| **Brushes** | Synthetic brushes: a small round one (size 0–2), a medium round one, and a flat one. |
+| **Other things** | A palette or old plate, two jars of water, paper towels, masking tape. |
+
+**Tips:** one colour at a time · big areas first, small details last · mix a little more paint than you need · two thin coats beat one thick coat.
+
+<sub>Our own kit: Amsterdam Standard acrylics (12 × 20 ml), a Nicpro set of 12 brushes and Tesa masking tape. About €37 on Amazon Italy (2026).</sub>
+
+<details>
+<summary><b>Italiano: per iniziare a dipingere</b></summary>
+
+| | |
+|---|---|
+| **Carta** | Cartoncino pesante o carta per acrilici, 250–300 g/m², A4. Stampa il disegno sopra o ricalcalo. La carta da stampante si ondula con il colore bagnato. |
+| **Colori** | Una confezione di acrilici per studenti con 10–12 tubetti, più un tubetto grande di bianco. |
+| **Pennelli** | Pennelli sintetici: uno tondo piccolo (n. 0–2), uno tondo medio e uno piatto. |
+| **Altro** | Una tavolozza o un vecchio piatto, due barattoli d’acqua, carta da cucina, nastro di carta. |
+
+**Consigli:** un colore alla volta · prima le zone grandi, i dettagli alla fine · prepara un po’ più colore del necessario · due mani sottili sono meglio di una spessa.
+
+</details>
+
+<details>
+<summary><b>فارسی: شروع نقاشی</b></summary>
+
+<div dir="rtl">
+
+| | |
+|---|---|
+| **کاغذ** | مقوای ضخیم یا کاغذ مخصوص اکریلیک، ۲۵۰ تا ۳۰۰ گرم، اندازهٔ A4. طرح را روی آن چاپ کنید یا از رویش بکشید. کاغذ معمولی پرینتر با رنگ خیس موج برمی‌دارد. |
+| **رنگ** | یک ست رنگ اکریلیک دانشجویی با ۱۰ تا ۱۲ تیوب، به‌اضافهٔ یک تیوب بزرگ سفید. |
+| **قلم‌مو** | قلم‌موی مصنوعی: یک گرد ریز (شمارهٔ ۰ تا ۲)، یک گرد متوسط و یک تخت. |
+| **وسایل دیگر** | یک پالت یا بشقاب کهنه، دو لیوان آب، دستمال کاغذی و نوارچسب کاغذی. |
+
+**نکته‌ها:** هر بار فقط یک رنگ · اول سطح‌های بزرگ، در آخر جزئیات · کمی بیشتر از نیاز رنگ بسازید · دو لایهٔ نازک بهتر از یک لایهٔ ضخیم است.
+
+</div>
+</details>
+
 ## How it works
 
 1. **Smoothing:** an edge‑preserving Kuwahara filter turns photo texture into paintable shapes.
@@ -95,6 +141,8 @@ css/style.css           styles (light and dark)
 js/app.js               interface: views, zoom, selection, paints, print
 js/engine.worker.js     image processing (runs in a Web Worker)
 js/paints.js            ready-made paint sets
+js/guide.js             "Start painting" guide (English, Italian, Persian)
+img/                    glass effect map
 vendor/mixbox/          Mixbox pigment-mixing library (CC BY-NC 4.0)
 examples/               example photo
 docs/                   images used in this README

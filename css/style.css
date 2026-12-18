@@ -307,6 +307,72 @@ canvas.grabbing { cursor: grabbing; }
   body.in-work .brand-name { display: none; }
 }
 
+/* ---------- start painting guide ---------- */
+.navlink .short { display: none; }
+@media (max-width: 560px) { .navlink .long { display: none; } .navlink .short { display: inline; } }
+.start-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+a.textbtn { display: inline-block; }
+
+.guide { margin-top: var(--s8); border-radius: var(--r-lg); overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-2); }
+.guide-hero { position: relative; min-height: 300px; display: grid; align-items: end; isolation: isolate; overflow: hidden; background: #1d2a3d; }
+.guide-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; z-index: -2; }
+.guide-hero::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(10, 12, 18, .15) 0%, rgba(10, 12, 18, .35) 45%, rgba(10, 12, 18, .78) 100%); }
+.guide-hero-inner { padding: clamp(24px, 4vw, 40px); color: #fff; }
+.guide-hero h2 { font: 500 clamp(30px, 4vw, 44px)/1.08 var(--serif); letter-spacing: -.02em; margin: 0 0 var(--s2); text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+.guide-sub { margin: 0 0 var(--s5); font-size: 17px; color: rgba(255,255,255,.9); max-width: 34em; }
+
+/* Liquid glass pill: clear glass over a photo, with a dim scrim behind it.
+   Layers: refraction (Chromium uses the SVG lens; others fall back to blur) → tint → rim light → content.
+   The selected thumb is an opaque fill, never a second glass layer. */
+.lang-pill { position: relative; display: inline-flex; width: min(330px, 100%); height: 52px; padding: 5px; border-radius: 26px; overflow: hidden; isolation: isolate;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25); }
+.lang-pill > span { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.lg-refract { z-index: -3; -webkit-backdrop-filter: blur(10px) saturate(160%) brightness(1.08); backdrop-filter: blur(10px) saturate(160%) brightness(1.08); backdrop-filter: blur(10px) url(#lg-pill) saturate(160%) brightness(1.08); }
+.lg-tint { z-index: -2; background: rgba(255, 255, 255, .14); }
+.lg-specular { z-index: -1; box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(255,255,255,.18); }
+.lang-pill > .lg-thumb { inset: 5px auto 5px 0; width: 0; border-radius: 21px; background: rgba(255,255,255,.94); box-shadow: 0 2px 8px rgba(0,0,0,.2); z-index: 0;
+  transition: transform .32s var(--ease-out), width .32s var(--ease-out); }
+.lang-pill button { position: relative; z-index: 1; flex: 1; border: 0; background: none; color: #fff; font-weight: 600; font-size: 15px; border-radius: 21px; cursor: pointer; transition: color .2s ease, transform .16s var(--ease-out); }
+.lang-pill button:active { transform: scale(.96); }
+.lang-pill button[aria-checked="true"] { color: #1f1b16; }
+.lang-pill button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.lang-pill button[lang="fa"], .lang-seg button[lang="fa"] { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+@media (prefers-reduced-transparency: reduce) {
+  .lg-refract { -webkit-backdrop-filter: none; backdrop-filter: none; } .lg-tint { background: rgba(20, 20, 24, .82); }
+}
+
+.guide-body { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: var(--s5) var(--s6); padding: clamp(20px, 4vw, 40px); }
+.guide-body:lang(fa) { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; line-height: 1.85; }
+.guide-body:lang(fa) h3 { font-family: inherit; font-weight: 700; }
+[data-g]:lang(fa) { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
+.guide-hero h2:lang(fa) { font-weight: 700; letter-spacing: 0; }
+.kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5) var(--s5); }
+.kit li { display: grid; grid-template-columns: 44px 1fr; gap: var(--s3); align-items: start; }
+.kit-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.kit-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.kit h3 { font: 600 19px/1.25 var(--serif); margin: 8px 0 4px; }
+.kit p { margin: 0; color: var(--ink-2); font-size: 15.5px; }
+.kit .kit-note { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.tips { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4) var(--s5); align-self: start; }
+.tips h3 { font: 600 17px/1.3 var(--serif); margin: 0 0 var(--s2); }
+.tips ul { margin: 0; padding-inline-start: 1.1em; color: var(--ink-2); font-size: 15px; }
+.tips li { margin: 6px 0; }
+.tips li::marker { color: var(--accent); }
+.kit-buy { grid-column: 1 / -1; margin: 0; padding-top: var(--s4); border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; }
+.guide-body.in-dlg { grid-template-columns: 1fr; padding: var(--s4) 0 0; gap: var(--s4); }
+.guide-body.in-dlg .kit { grid-template-columns: 1fr; gap: var(--s4); }
+.lang-seg { margin-top: var(--s2); }
+#guideDlg { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+@media (max-width: 860px) {
+  .guide-body { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .guide { margin-top: var(--s7); border-radius: var(--r); }
+  .guide-hero { min-height: 260px; }
+  .kit { grid-template-columns: 1fr; }
+}
+
 /* ---------- footer ---------- */
 .foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 13.5px; color: var(--muted); padding: var(--s5) var(--s4) max(var(--s5), env(safe-area-inset-bottom)); }
 body.in-work .foot { padding-top: var(--s3); }

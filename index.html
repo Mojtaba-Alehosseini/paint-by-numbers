@@ -26,6 +26,7 @@
   </a>
   <nav class="topnav" aria-label="Site">
     <a href="#how" class="navlink start-only">How it works</a>
+    <button class="navlink" id="guideBtn" type="button"><span class="long">Start painting</span><span class="short">Guide</span></button>
     <button class="navlink" id="aboutBtn" type="button">About</button>
     <button class="btn icon ghost" id="themeBtn" type="button" aria-label="Switch to dark mode">
       <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
@@ -65,7 +66,10 @@
             <button type="button" role="radio" data-v="detailed">Detailed</button>
           </div>
         </div>
-        <button class="textbtn" id="tryExample" type="button">No photo handy? Try the example →</button>
+        <span class="start-links">
+          <button class="textbtn" id="tryExample" type="button">No photo handy? Try the example</button>
+          <a class="textbtn" href="#start-painting">New to painting? See what you need</a>
+        </span>
       </div>
     </div>
 
@@ -101,6 +105,24 @@
       <li><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h3>Track your progress</h3><p>Tick colours as you finish them. Your progress is kept on this device for the same photo.</p></li>
       <li><span class="fi" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><h3>Private by design</h3><p>Your photo never leaves your device. There is no upload, no account and no tracking.</p></li>
     </ul>
+  </section>
+
+  <section class="guide" id="start-painting" aria-labelledby="guideTitle">
+    <div class="guide-hero">
+      <img class="guide-bg" src="docs/bologna-painted-wide.jpg" alt="" loading="lazy">
+      <div class="guide-hero-inner" id="guideHeroInner">
+        <h2 id="guideTitle" data-g="title">Start painting</h2>
+        <p class="guide-sub" data-g="sub">Everything you need for your first painting. Nothing more.</p>
+        <div class="lang-pill" role="radiogroup" aria-label="Language" dir="ltr">
+          <span class="lg-refract" aria-hidden="true"></span><span class="lg-tint" aria-hidden="true"></span><span class="lg-specular" aria-hidden="true"></span>
+          <span class="lg-thumb" aria-hidden="true"></span>
+          <button type="button" role="radio" data-lang="en" lang="en">English</button>
+          <button type="button" role="radio" data-lang="it" lang="it">Italiano</button>
+          <button type="button" role="radio" data-lang="fa" lang="fa">فارسی</button>
+        </div>
+      </div>
+    </div>
+    <div class="guide-body" id="guideBody" lang="en" dir="ltr"></div>
   </section>
 
   <section class="about" id="about" aria-labelledby="aboutTitle">
@@ -240,8 +262,27 @@
   <form method="dialog"><button class="btn block" type="submit">Close</button></form>
 </dialog>
 
+<dialog class="dlg" id="guideDlg" aria-labelledby="guideDlgTitle">
+  <h2 id="guideDlgTitle" data-g="title">Start painting</h2>
+  <div class="seg full lang-seg" role="radiogroup" aria-label="Language" dir="ltr">
+    <button type="button" role="radio" data-lang="en" lang="en">English</button>
+    <button type="button" role="radio" data-lang="it" lang="it">Italiano</button>
+    <button type="button" role="radio" data-lang="fa" lang="fa">فارسی</button>
+  </div>
+  <div class="guide-body in-dlg" id="guideDlgBody" lang="en" dir="ltr"></div>
+  <form method="dialog"><button class="btn block" type="submit">Close</button></form>
+</dialog>
+
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+  <filter id="lg-pill" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+    <feImage href="img/glass-pill-map.png" x="0" y="0" width="330" height="52" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="-30" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
+<script src="js/guide.js"></script>
 <script src="js/paints.js"></script>
 <script src="js/app.js"></script>
 </body>
