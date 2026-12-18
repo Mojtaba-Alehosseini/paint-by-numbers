@@ -84,32 +84,20 @@
       <p class="kit-buy">${esc(t.kit)}</p>`;
   }
 
-  function apply(l, animate) {
+  function apply(l) {
     lang = l; const t = T[l];
     document.querySelectorAll('.guide-body').forEach(b => { b.lang = l; b.dir = t.dir; b.innerHTML = bodyHTML(t); });
     document.querySelectorAll('[data-g="title"]').forEach(e => { e.textContent = t.title; e.lang = l; e.dir = t.dir; });
     const hi = document.getElementById('guideHeroInner'); if (hi) { hi.lang = l; hi.dir = t.dir; }
     document.querySelectorAll('[data-g="sub"]').forEach(e => { e.textContent = t.sub; e.lang = l; e.dir = t.dir; });
-    document.querySelectorAll('.lang-pill, .lang-seg').forEach(g => {
+    document.querySelectorAll('[data-langs], .lang-seg').forEach(g => {
       g.setAttribute('aria-label', t.langLabel);
       g.querySelectorAll('button').forEach(b => { const on = b.dataset.lang === l; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     });
-    moveThumb(animate);
-  }
-
-  // the light "thumb" slides under the chosen language (a fill on glass, not a second glass layer)
-  function moveThumb(animate) {
-    const pill = document.querySelector('.lang-pill'); if (!pill) return;
-    const btn = pill.querySelector(`button[data-lang="${lang}"]`), th = pill.querySelector('.lg-thumb');
-    if (!btn || !btn.offsetWidth) return;
-    th.style.transition = animate ? '' : 'none';
-    th.style.width = btn.offsetWidth + 'px';
-    th.style.transform = `translateX(${btn.offsetLeft}px)`;
-    if (!animate) { th.offsetWidth; th.style.transition = ''; }
   }
 
   function wire(group) {
-    group.addEventListener('click', e => { const b = e.target.closest('button[data-lang]'); if (b) { store.set('guideLang', b.dataset.lang); apply(b.dataset.lang, true); } });
+    group.addEventListener('click', e => { const b = e.target.closest('button[data-lang]'); if (b) { store.set('guideLang', b.dataset.lang); apply(b.dataset.lang); } });
     group.addEventListener('keydown', e => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
       e.preventDefault(); e.stopPropagation();
@@ -118,7 +106,7 @@
       nb.focus(); nb.click();
     });
   }
-  document.querySelectorAll('.lang-pill, .lang-seg').forEach(wire);
+  document.querySelectorAll('[data-langs], .lang-seg').forEach(wire);
 
   const dlg = document.getElementById('guideDlg');
   document.getElementById('guideBtn').addEventListener('click', () => {
@@ -128,9 +116,5 @@
   });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
-  apply(lang, false);
-  window.addEventListener('resize', () => moveThumb(false));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => moveThumb(false));
-  // the section may be laid out later (lazy image / hidden start screen)
-  new ResizeObserver(() => moveThumb(false)).observe(document.querySelector('.lang-pill'));
+  apply(lang);
 })();

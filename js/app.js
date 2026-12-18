@@ -67,7 +67,8 @@
       const c = $('#aboutContent').cloneNode(true);
       c.removeAttribute('id'); c.className = '';
       $$('[id]', c).forEach(el => { el.dataset.cloneOf = el.id; el.removeAttribute('id'); });
-      const h = $('h2', c); h.id = 'aboutDlgTitle';
+      const h = document.createElement('h2'); h.id = 'aboutDlgTitle'; h.textContent = 'About';
+      c.prepend(h);
       body.appendChild(c);
       $('[data-clone-of="copyUrl"]', c).addEventListener('click', copyUrl);
     }
@@ -82,7 +83,7 @@
 
   /* ---------- segmented controls ---------- */
   function syncSeg(name, value) {
-    $$(`.seg[data-bind="${name}"] button`).forEach(b => {
+    $$(`[data-bind="${name}"] button`).forEach(b => {
       const on = b.dataset.v === value;
       b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
     });
@@ -92,7 +93,7 @@
     $('#splitHandle').hidden = v !== 'compare';
     render();
   }
-  $$('.seg[data-bind]').forEach(seg => {
+  $$('[data-bind]').forEach(seg => {
     seg.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       const name = seg.dataset.bind, v = b.dataset.v;
@@ -401,7 +402,7 @@
   $('#zin').addEventListener('click', () => zoomBy(1.5));
   $('#zout').addEventListener('click', () => zoomBy(1 / 1.5));
   $('#zfit').addEventListener('click', fit);
-  window.addEventListener('resize', () => { if (state.res && Math.abs(state.zoom - state.fitZoom) < 1e-6) fit(); });
+  new ResizeObserver(() => { if (state.res && Math.abs(state.zoom - state.fitZoom) < 1e-6) fit(); }).observe(scroll);
   scroll.addEventListener('wheel', e => {
     if (!state.res || !(e.ctrlKey || e.metaKey)) return;   // trackpad pinch arrives as ctrl+wheel
     e.preventDefault();
