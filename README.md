@@ -34,8 +34,8 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
 | **Four views** | Numbers, Colours (the finished look), Photo, and Compare (a slider between photo and outline). |
 | **Print and export** | Print or save as PDF in A4 or A3 (outline page + colour key with a preview), or download the outline and the colour key as PNG. |
 | **Made for touch and keyboard** | Pinch to zoom and drag to move on a phone. On a computer: `←` `→` change colour, `N` next area, `D` done, `Esc` clear, `+` `−` `0` zoom. |
-| **Light and dark mode** | Follows your system, with a switch in the top bar. |
-| **Three languages** | English, Italian and Persian (right‑to‑left), chosen from the top bar. The whole site switches, including print pages. |
+| **Light and dark mode** | Follows your system automatically. The switch in the top bar overrides it; switching back to the system's mode returns to automatic. |
+| **Three languages** | English, Italian and Persian (right‑to‑left). Chosen automatically from your browser language or your device's time zone (no location request), and changeable from the top bar. The whole site switches, including print pages. |
 | **Samples to try** | 12 public‑domain pictures: easy ones (Mondrian, Hokusai’s *Red Fuji*, Monet, NASA’s *Blue Marble*) and famous paintings (*The Starry Night*, *The Great Wave*, *Girl with a Pearl Earring*, *The Kiss*…). Each opens with a suggested detail level. |
 | **Private** | All processing runs in your browser. Your photo never leaves your device. No account, no tracking. |
 

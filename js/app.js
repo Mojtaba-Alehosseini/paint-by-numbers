@@ -57,8 +57,17 @@
     themeBtn.setAttribute('aria-label', I18N.t(t === 'dark' ? 'theme.toLight' : 'theme.toDark'));
     if (save) store.set('theme', t);
   }
-  setTheme(store.get('theme', null) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
-  themeBtn.addEventListener('click', () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true));
+  // automatic: follow the system setting; a manual choice is remembered only while it differs from the system
+  const sysDark = matchMedia('(prefers-color-scheme: dark)');
+  const sysTheme = () => (sysDark.matches ? 'dark' : 'light');
+  setTheme(store.get('theme', null) || sysTheme(), false);
+  themeBtn.addEventListener('click', () => {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    setTheme(next, false);
+    if (next === sysTheme()) { try { localStorage.removeItem('pbn.theme'); } catch (e) { /* ignore */ } }
+    else store.set('theme', next);
+  });
+  sysDark.addEventListener('change', () => { if (!store.get('theme', null)) setTheme(sysTheme(), false); });
 
   /* ---------- about ---------- */
   const aboutDlg = $('#aboutDlg');

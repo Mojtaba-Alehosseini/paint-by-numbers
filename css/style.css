@@ -67,7 +67,7 @@ kbd { font: 600 11px/1 var(--sans); padding: 2px 5px; border: 1px solid var(--li
 .topbar { position: sticky; top: 0; z-index: 20; height: var(--topbar-h); display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 0 max(var(--s5), env(safe-area-inset-left)); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; white-space: nowrap; user-select: none; }
 .topnav .btn { white-space: nowrap; }
-.mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 700 17px/1 var(--serif); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+.mark { width: 32px; height: 32px; border-radius: 10px; background: #b84f24; display: grid; place-items: center; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.15); flex: none; }
 .brand-name { font: 600 18px/1 var(--serif); letter-spacing: -.01em; }
 .topnav { display: flex; align-items: center; gap: var(--s2); }
 .navlink { border: 0; background: none; padding: 8px 10px; border-radius: var(--r-xs); color: var(--ink-2); text-decoration: none; font-size: 15px; cursor: pointer; }
@@ -398,7 +398,7 @@ canvas.grabbing { cursor: grabbing; }
 .langcode { font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .langmenu { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; min-width: 160px; padding: 6px; border-radius: 16px; display: flex; flex-direction: column; gap: 2px; z-index: 30;
   transform-origin: top right; animation: menu-in .18s var(--ease-out); }
-[dir="rtl"] .langmenu { transform-origin: top left; }
+
 .langmenu.liquid.regular::before { background: color-mix(in srgb, var(--surface) 94%, transparent); }
 .langmenu[hidden] { display: none; }
 @keyframes menu-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
@@ -434,11 +434,12 @@ canvas.grabbing { cursor: grabbing; }
 
 /* ---------- right-to-left (Persian) ---------- */
 html[lang="fa"] body { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; }
-html[lang="fa"] :is(h1, h2, h3, .brand-name, .drop-title, .busy-step, .sample-title, .sel-title b, .group-title) { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; font-weight: 700; letter-spacing: 0; }
+html[lang="fa"] :is(h1, h2, h3, .drop-title, .busy-step, .sample-title, .sel-title b, .group-title) { font-family: "Vazirmatn", "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif; font-weight: 700; letter-spacing: 0; }
 html[lang="fa"] .hero h1 { line-height: 1.3; font-size: clamp(32px, 4.4vw, 52px); }
 html[lang="fa"] .band h2 { line-height: 1.3; }
 html[lang="fa"] .guide-body, html[lang="fa"] .about-text, html[lang="fa"] .lede { line-height: 1.85; }
-html[lang="fa"] .brand-name { font-weight: 600; }
+html[lang="fa"] .brand-name { font-family: var(--serif); font-weight: 600; }
+html[lang="fa"] .navlink { font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif; }
 [dir="rtl"] .band-hero::before { background:
   linear-gradient(270deg, rgba(10,12,18,.86) 0%, rgba(10,12,18,.62) 42%, rgba(10,12,18,.12) 75%),
   linear-gradient(0deg, rgba(10,12,18,.55) 0%, transparent 35%); }

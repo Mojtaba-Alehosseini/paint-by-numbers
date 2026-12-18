@@ -242,8 +242,19 @@
   const LANGS = ['en', 'it', 'fa'];
   const get = (k, d) => { try { const v = localStorage.getItem('pbn.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   const put = (k, v) => { try { localStorage.setItem('pbn.' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } };
-  const nav = (navigator.language || 'en').slice(0, 2);
-  let lang = get('lang', null) || get('guideLang', null) || (LANGS.includes(nav) ? nav : 'en');
+  // first visit: browser language if it is Italian or Persian, otherwise a location guess from the
+  // device time zone (no network request), otherwise English. The menu choice is remembered.
+  function guess() {
+    const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map(x => String(x).slice(0, 2).toLowerCase());
+    const hit = prefs.find(x => x === 'it' || x === 'fa');
+    if (hit) return hit;
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* ignore */ }
+    if (/^Europe\/(Rome|Vatican|San_Marino)$/.test(tz)) return 'it';
+    if (/^Asia\/(Tehran|Kabul)$/.test(tz)) return 'fa';
+    return 'en';
+  }
+  let lang = get('lang', null) || get('guideLang', null) || guess();
   if (!LANGS.includes(lang)) lang = 'en';
 
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
