@@ -70,12 +70,6 @@
   };
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const store = {
-    get(k, d) { try { const v = localStorage.getItem('pbn.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('pbn.' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
-  };
-  const nav = (navigator.language || 'en').slice(0, 2);
-  let lang = store.get('guideLang', T[nav] ? nav : 'en');
 
   function bodyHTML(t) {
     return `<ul class="kit">${t.items.map(([ic, h, p, note]) =>
@@ -84,29 +78,14 @@
       <p class="kit-buy">${esc(t.kit)}</p>`;
   }
 
-  function apply(l) {
-    lang = l; const t = T[l];
-    document.querySelectorAll('.guide-body').forEach(b => { b.lang = l; b.dir = t.dir; b.innerHTML = bodyHTML(t); });
-    document.querySelectorAll('[data-g="title"]').forEach(e => { e.textContent = t.title; e.lang = l; e.dir = t.dir; });
-    const hi = document.getElementById('guideHeroInner'); if (hi) { hi.lang = l; hi.dir = t.dir; }
-    document.querySelectorAll('[data-g="sub"]').forEach(e => { e.textContent = t.sub; e.lang = l; e.dir = t.dir; });
-    document.querySelectorAll('[data-langs], .lang-seg').forEach(g => {
-      g.setAttribute('aria-label', t.langLabel);
-      g.querySelectorAll('button').forEach(b => { const on = b.dataset.lang === l; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-    });
+  // follows the site-wide language (top bar)
+  function render() {
+    const t = T[window.I18N ? I18N.lang : 'en'] || T.en;
+    document.querySelectorAll('.guide-body').forEach(b => { b.innerHTML = bodyHTML(t); });
+    document.querySelectorAll('[data-g="title"]').forEach(e => { e.textContent = t.title; });
+    document.querySelectorAll('[data-g="sub"]').forEach(e => { e.textContent = t.sub; });
   }
-
-  function wire(group) {
-    group.addEventListener('click', e => { const b = e.target.closest('button[data-lang]'); if (b) { store.set('guideLang', b.dataset.lang); apply(b.dataset.lang); } });
-    group.addEventListener('keydown', e => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-      e.preventDefault(); e.stopPropagation();
-      const bs = [...group.querySelectorAll('button')], i = bs.indexOf(document.activeElement);
-      const nb = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length];
-      nb.focus(); nb.click();
-    });
-  }
-  document.querySelectorAll('[data-langs], .lang-seg').forEach(wire);
+  document.addEventListener('langchange', render);
 
   const dlg = document.getElementById('guideDlg');
   document.getElementById('guideBtn').addEventListener('click', () => {
@@ -115,6 +94,5 @@
     dlg.showModal();
   });
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-
-  apply(lang);
+  render();
 })();

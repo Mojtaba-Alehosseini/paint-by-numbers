@@ -6,7 +6,7 @@
 
 [**Open the app →**](https://mojtaba-alehosseini.github.io/paint-by-numbers/)
 
-Free · Private (nothing is uploaded) · Works on phone and desktop
+Free · Private (nothing is uploaded) · Works on phone and desktop · English, Italiano, فارسی
 
 ![Photo, numbered outline and the finished hand-painted canvas of a window in Bologna](docs/bologna-triptych.jpg)
 
@@ -35,6 +35,8 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
 | **Print and export** | Print or save as PDF in A4 or A3 (outline page + colour key with a preview), or download the outline and the colour key as PNG. |
 | **Made for touch and keyboard** | Pinch to zoom and drag to move on a phone. On a computer: `←` `→` change colour, `N` next area, `D` done, `Esc` clear, `+` `−` `0` zoom. |
 | **Light and dark mode** | Follows your system, with a switch in the top bar. |
+| **Three languages** | English, Italian and Persian (right‑to‑left), chosen from the top bar. The whole site switches, including print pages. |
+| **Samples to try** | 12 public‑domain pictures: easy ones (Mondrian, Hokusai’s *Red Fuji*, Monet, NASA’s *Blue Marble*) and famous paintings (*The Starry Night*, *The Great Wave*, *Girl with a Pearl Earring*, *The Kiss*…). Each opens with a suggested detail level. |
 | **Private** | All processing runs in your browser. Your photo never leaves your device. No account, no tracking. |
 
 ## Screenshots
@@ -52,7 +54,7 @@ I built it as a complete beginner who wanted to paint my own photos. The paintin
 ## How to use it
 
 1. Open **[mojtaba-alehosseini.github.io/paint-by-numbers](https://mojtaba-alehosseini.github.io/paint-by-numbers/)**.
-2. Choose a photo (or try the example). Photos with big shapes and strong colours give the best results.
+2. Choose a photo, or pick one of the samples. Photos with big shapes and strong colours give the best results.
 3. Pick the detail level. Open **My paints** to choose your paint set or add your own tubes, then press **Update the picture**.
 4. Open **Detail & print** and print the outline and the colour key. At a print shop, ask for 250–300 g card at 100% size.
 5. Paint! Use the app next to you to find each colour's areas and to tick off what you finish.
@@ -142,11 +144,18 @@ js/app.js               interface: views, zoom, selection, paints, print
 js/engine.worker.js     image processing (runs in a Web Worker)
 js/paints.js            ready-made paint sets
 js/guide.js             "Start painting" guide (English, Italian, Persian)
+js/i18n.js              translations for the whole site
+js/samples.js           list of sample pictures
+samples/                public-domain sample images
 img/                    glass effect map
 vendor/mixbox/          Mixbox pigment-mixing library (CC BY-NC 4.0)
-examples/               example photo
 docs/                   images used in this README
 ```
+
+## Sample images
+
+The sample pictures in `samples/` are public domain and come from [Wikimedia Commons](https://commons.wikimedia.org/):
+Piet Mondrian, *Composition II in Red, Blue and Yellow* (1930) · Katsushika Hokusai, *Fine Wind, Clear Morning* (c. 1831) and *The Great Wave off Kanagawa* (c. 1831) · Claude Monet, *Impression, Sunrise* (1872) and *Water Lilies* (1906) · NASA / Apollo 17 crew, *The Blue Marble* (1972) · Vincent van Gogh, *Sunflowers* (1888), *Café Terrace at Night* (1888), *The Starry Night* (1889) and *Wheatfield with Crows* (1890) · Johannes Vermeer, *Girl with a Pearl Earring* (c. 1665) · Gustav Klimt, *The Kiss* (1907–08).
 
 ## Licence
 

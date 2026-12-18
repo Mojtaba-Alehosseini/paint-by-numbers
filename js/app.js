@@ -5,6 +5,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const SITE = 'https://mojtaba-alehosseini.github.io/paint-by-numbers/';
+  const t = (k, v) => I18N.t(k, v), N = v => I18N.num(v);
+  const pct = v => I18N.lang === 'fa' ? N(v) + '٪' : v + '%';
 
   const QUALITY = {
     easy:     { maxDim: 1400, colours: 12, smooth: 4, smooth2: 3, rmin: 7.0, amin: 420 },
@@ -39,12 +41,12 @@
 
   /* ---------- toasts (no silent failures) ---------- */
   function toast(msg, kind) {
-    const t = document.createElement('div');
-    t.className = 'toast' + (kind === 'err' ? ' err' : '');
-    t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
-    t.textContent = msg;
-    $('#toasts').appendChild(t);
-    setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 320); }, kind === 'err' ? 6000 : 2600);
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind === 'err' ? ' err' : '');
+    el.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    el.textContent = msg;
+    $('#toasts').appendChild(el);
+    setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 320); }, kind === 'err' ? 6000 : 2600);
   }
 
   /* ---------- theme ---------- */
@@ -52,7 +54,7 @@
   function currentTheme() { return document.documentElement.dataset.theme || 'light'; }
   function setTheme(t, save) {
     document.documentElement.dataset.theme = t;
-    themeBtn.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    themeBtn.setAttribute('aria-label', I18N.t(t === 'dark' ? 'theme.toLight' : 'theme.toDark'));
     if (save) store.set('theme', t);
   }
   setTheme(store.get('theme', null) || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), false);
@@ -63,21 +65,20 @@
   $('#aboutBtn').addEventListener('click', () => {
     if (!$('#start').hidden) { $('#about').scrollIntoView({ behavior: 'smooth' }); return; }
     const body = $('#aboutDlgBody');
-    if (!body.firstChild) {
-      const c = $('#aboutContent').cloneNode(true);
-      c.removeAttribute('id'); c.className = '';
-      $$('[id]', c).forEach(el => { el.dataset.cloneOf = el.id; el.removeAttribute('id'); });
-      const h = document.createElement('h2'); h.id = 'aboutDlgTitle'; h.textContent = 'About';
-      c.prepend(h);
-      body.appendChild(c);
-      $('[data-clone-of="copyUrl"]', c).addEventListener('click', copyUrl);
-    }
+    body.innerHTML = '';
+    const c = $('#aboutContent').cloneNode(true);
+    c.removeAttribute('id'); c.className = '';
+    $$('[id]', c).forEach(el => { el.dataset.cloneOf = el.id; el.removeAttribute('id'); });
+    const h = document.createElement('h2'); h.id = 'aboutDlgTitle'; h.textContent = t('about.title');
+    c.prepend(h);
+    body.appendChild(c);
+    $('[data-clone-of="copyUrl"]', c).addEventListener('click', copyUrl);
     aboutDlg.showModal();
   });
   aboutDlg.addEventListener('click', e => { if (e.target === aboutDlg) aboutDlg.close(); });
   async function copyUrl() {
-    try { await navigator.clipboard.writeText(SITE); toast('Link copied'); }
-    catch (e) { toast('Could not copy. The address is ' + SITE, 'err'); }
+    try { await navigator.clipboard.writeText(SITE); toast(t('about.copied')); }
+    catch (e) { toast(t('about.copyFail', { url: SITE }), 'err'); }
   }
   $('#copyUrl').addEventListener('click', copyUrl);
 
@@ -141,21 +142,44 @@
   document.addEventListener('drop', e => { if (state.res && e.dataTransfer.files[0]) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
   file.addEventListener('change', () => { if (file.files[0]) openFile(file.files[0]); file.value = ''; });
   $('#newPhoto').addEventListener('click', () => file.click());
-  $('#tryExample').addEventListener('click', async () => {
+
+  /* ---------- samples (public domain) ---------- */
+  function buildSamples() {
+    const L = I18N.lang;
+    $$('.sample-grid').forEach(ul => {
+      ul.innerHTML = '';
+      PBN_SAMPLES.filter(x => x.group === ul.dataset.group).forEach(x => {
+        const title = x.title[L] || x.title.en, artist = x.artist[L] || x.artist.en;
+        const li = document.createElement('li');
+        li.innerHTML = `<button type="button" class="sample" aria-label="${esc(t('samples.open', { title }))}">
+          <span class="sample-img"><img src="samples/thumb-${x.id}.jpg" alt="" loading="lazy"></span>
+          <span class="sample-meta"><span class="sample-title">${esc(title)}</span>
+          <span class="sample-by">${esc(artist)}, ${esc(N(x.year))}</span>
+          <span class="chip lvl-${x.level}">${esc(t('q.' + x.level))}</span></span></button>`;
+        $('button', li).addEventListener('click', () => openSample(x, title));
+        ul.appendChild(li);
+      });
+    });
+  }
+  async function openSample(x, title) {
+    toast(t('samples.loading', { title }));
     try {
-      const r = await fetch('examples/bologna-window.jpg');
+      const r = await fetch(`samples/${x.id}.jpg`);
       if (!r.ok) throw new Error(r.status);
-      openFile(await r.blob());
-    } catch (e) { toast('Could not load the example photo. Check your connection and try again.', 'err'); }
-  });
+      const blob = await r.blob();
+      state.quality = x.level; state.colours = QUALITY[x.level].colours; store.set('quality', x.level);
+      syncSeg('quality', x.level); syncColours();
+      openFile(blob);
+    } catch (e) { toast(t('err.sample'), 'err'); }
+  }
 
   async function openFile(f) {
-    if (f.type && !f.type.startsWith('image/')) { toast('That file is not an image. Choose a JPG or PNG photo.', 'err'); return; }
+    if (f.type && !f.type.startsWith('image/')) { toast(t('err.notImage'), 'err'); return; }
     let img;
     try { img = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
     catch (e) {
       try { img = await loadViaImg(f); }
-      catch (e2) { toast('This browser could not open that file. If it is a HEIC photo from an iPhone, save it as JPG first.', 'err'); return; }
+      catch (e2) { toast(t('err.open'), 'err'); return; }
     }
     state.source = img;
     $('#start').hidden = true; $('#work').hidden = false; $('#newPhoto').hidden = false;
@@ -181,18 +205,18 @@
     const f = Math.max(w, h) / 1754;
     const settings = { colours: state.colours, smooth: q.smooth, smooth2: q.smooth2, rmin: q.rmin * Math.max(f, .6), amin: Math.round(q.amin * Math.max(f, .6) ** 2) };
     const paints = state.usePaints ? state.paints.filter(p => p.name.trim()) : [];
-    if (state.usePaints && paints.length < 2) toast('Add at least two paints for recipes. Making the picture without them.');
+    if (state.usePaints && paints.length < 2) toast(t('paints.tooFew'));
 
     if (state.worker) state.worker.terminate();
     const wk = state.worker = new Worker('js/engine.worker.js');
-    busy(true, 'Preparing…', 2);
+    busy(true, t('busy.prepare') + '…', 2);
     wk.onmessage = (ev) => {
       const m = ev.data;
-      if (m.type === 'progress') busy(true, m.step + '…', m.pct);
-      else if (m.type === 'error') { busy(false); toast('Something went wrong: ' + m.message, 'err'); }
+      if (m.type === 'progress') busy(true, t('step.' + m.step) + (m.pct < 100 ? '…' : ''), m.pct);
+      else if (m.type === 'error') { busy(false); toast(t('err.generic', { m: m.message }), 'err'); }
       else if (m.type === 'result') { busy(false); wk.terminate(); state.worker = null; onResult(m); }
     };
-    wk.onerror = (e) => { busy(false); toast('Something went wrong while processing the photo. Try a smaller photo or Easy detail.', 'err'); console.error(e); };
+    wk.onerror = (e) => { busy(false); toast(t('err.process'), 'err'); console.error(e); };
     wk.postMessage({ type: 'process', w, h, rgba, settings, paints: paints.length >= 2 ? paints : [] }, [rgba.buffer]);
   }
   function busy(on, step, pct) {
@@ -212,6 +236,7 @@
   }
 
   function onResult(r) {
+    r.quality = state.quality;
     state.res = r; state.sel = null; state.areas = []; state.areaIdx = -1;
     state.key = fingerprint(r);
     state.done = new Set(store.get('done.' + state.key, []));
@@ -223,13 +248,13 @@
     state.edge = edge;
     cv.width = w; cv.height = h;
     buildColourList(); updateProgress(); updateSelbar(); fit(); render(); setStatus('');
-    if (state.done.size) toast(`Welcome back: ${state.done.size} colour${state.done.size === 1 ? '' : 's'} already done`);
+    if (state.done.size) toast(t('toast.welcome', { n: state.done.size }));
   }
 
   /* ---------- colour list ---------- */
   const recipeText = c => {
-    if (!c.recipe) return 'Mix to match the swatch';
-    if (c.recipe.length === 1) return `${c.recipe[0].name} — straight from the tube`;
+    if (!c.recipe) return t('rec.none');
+    if (c.recipe.length === 1) return t('rec.tube', { p: c.recipe[0].name });
     return c.recipe.slice().sort((a, b) => b.parts - a.parts).map(p => `${p.parts} ${p.name}`).join(' + ');
   };
   const hex = rgb => '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join('');
@@ -239,18 +264,18 @@
   function buildColourList() {
     const r = state.res, list = $('#colourList');
     const hasRec = !!r.colours[0].recipe;
-    $('#summary').innerHTML = `<b>${r.colours.length}</b> colours · <b>${r.regions.length}</b> areas · ${state.quality[0].toUpperCase() + state.quality.slice(1)} detail` +
-      (hasRec ? '' : ' · <a href="#" id="toPaints">add your paints</a> for recipes');
+    $('#summary').innerHTML = t('sum.text', { c: r.colours.length, a: r.regions.length, q: esc(t('q.' + r.quality).toLowerCase()) }) +
+      (hasRec ? '' : ` · <a href="#" id="toPaints">${esc(t('sum.addPaints'))}</a>`);
     const tp = $('#toPaints'); if (tp) tp.onclick = e => { e.preventDefault(); openTab('paints'); };
     list.innerHTML = '';
     r.colours.forEach(c => {
       const cnt = r.regions.filter(g => g[2] === c.n).length;
       const li = document.createElement('li');
       li.className = 'crow' + (state.done.has(c.n) ? ' isdone' : ''); li.dataset.n = c.n; li.tabIndex = 0;
-      li.setAttribute('aria-label', `Colour ${c.n}: ${recipeText(c)}`);
+      li.setAttribute('aria-label', t('row.label', { n: c.n, r: recipeText(c) }));
       li.innerHTML = `<span class="n">${c.n}</span><span class="sw" style="background:rgb(${c.rgb})"></span>
-        <span class="rec"><span>${esc(recipeText(c))}</span><small>${cnt} area${cnt === 1 ? '' : 's'} · ${c.area}% · ${hex(c.rgb)}</small></span>
-        <label class="check" title="Done"><input type="checkbox" aria-label="Colour ${c.n} done"${state.done.has(c.n) ? ' checked' : ''}><span></span></label>`;
+        <span class="rec"><span dir="auto">${esc(recipeText(c))}</span><small>${esc(cnt === 1 ? t('row.area1') : t('row.areas', { n: cnt }))} · ${pct(c.area)} · <span dir="ltr">${hex(c.rgb)}</span></small></span>
+        <label class="check" title="${esc(t('row.doneTitle'))}"><input type="checkbox" aria-label="${esc(t('row.done', { n: c.n }))}"${state.done.has(c.n) ? ' checked' : ''}><span></span></label>`;
       const cb = $('input', li);
       cb.addEventListener('change', () => setDone(c.n, cb.checked));
       $('.check', li).addEventListener('click', e => e.stopPropagation());
@@ -264,7 +289,7 @@
     const pal = new Map(state.paints.map(p => [p.name, p.rgb]));
     $('#used').hidden = !used.size;
     $('#usedList').innerHTML = [...used.entries()].sort((a, b) => b[1] - a[1])
-      .map(([name, k]) => `<li><i style="background:${pal.has(name) ? hex(pal.get(name)) : '#ccc'}"></i>${esc(name)} <em>×${k}</em></li>`).join('');
+      .map(([name, k]) => `<li><i style="background:${pal.has(name) ? hex(pal.get(name)) : '#ccc'}"></i>${esc(name)} <em>×${N(k)}</em></li>`).join('');
   }
 
   function setDone(n, on) {
@@ -273,13 +298,13 @@
     const li = $(`.crow[data-n="${n}"]`);
     if (li) { li.classList.toggle('isdone', on); $('input', li).checked = on; }
     updateProgress(); updateSelbar(); render();
-    if (on && state.done.size === state.res.colours.length) toast('All colours done. Lovely work!');
+    if (on && state.done.size === state.res.colours.length) toast(t('toast.allDone'));
   }
   function updateProgress() {
     const total = state.res ? state.res.colours.length : 0, d = state.done.size;
-    const pct = total ? Math.round(d / total * 100) : 0;
-    $('#progText').textContent = `${d} of ${total} colours done`;
-    $('#progPct').textContent = pct + '%';
+    const p100 = total ? Math.round(d / total * 100) : 0;
+    $('#progText').textContent = t('prog.text', { d, n: total });
+    $('#progPct').textContent = pct(p100);
     $('#progBar').style.transform = `scaleX(${total ? d / total : 0})`;
   }
 
@@ -313,18 +338,18 @@
     $('#selN').textContent = n;
     $('#selRec').textContent = recipeText(c);
     const k = state.areas.length;
-    $('#selSub').textContent = state.areaIdx >= 0 ? `Area ${state.areaIdx + 1} of ${k}` : `${k} area${k === 1 ? '' : 's'} · use › to visit each one`;
+    $('#selSub').textContent = state.areaIdx >= 0 ? t('sel.areaOf', { i: state.areaIdx + 1, n: k }) : (k === 1 ? t('sel.area1') : t('sel.areas', { n: k }));
     const d = state.done.has(n), b = $('#selDone');
-    b.setAttribute('aria-pressed', String(d)); b.textContent = d ? '✓ Done' : 'Mark done';
+    b.setAttribute('aria-pressed', String(d)); b.textContent = d ? t('sel.done') : t('sel.markDone');
     $('#prevArea').disabled = $('#nextArea').disabled = k < 1;
   }
   $('#nextArea').addEventListener('click', () => goArea(state.areaIdx + 1));
   $('#prevArea').addEventListener('click', () => goArea(state.areaIdx - 1));
   $('#selDone').addEventListener('click', () => { if (state.sel) setDone(state.sel, !state.done.has(state.sel)); });
   $('#selClose').addEventListener('click', () => select(null));
-  function setStatus(t) {
+  function setStatus(msg) {
     const touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-    $('#status').textContent = t || (state.res ? (touch ? 'Tap a colour or the picture. Pinch to zoom, drag to move.' : 'Click a colour or the picture. Drag to move, Ctrl + scroll to zoom.') : '');
+    $('#status').textContent = msg || (state.res ? I18N.t(touch ? 'status.touch' : 'status.mouse') : '');
   }
 
   /* ---------- drawing ---------- */
@@ -475,13 +500,13 @@
   /* ---------- my paints ---------- */
   const presetSel = $('#presetSel');
   Object.entries(PAINT_SETS).forEach(([k, s]) => presetSel.add(new Option(s.label, k)));
-  const showNote = () => { $('#presetNote').textContent = PAINT_SETS[presetSel.value].note; };
+  const showNote = () => { $('#presetNote').textContent = t('set.' + presetSel.value); };
   presetSel.addEventListener('change', showNote); showNote();
   $('#loadPreset').addEventListener('click', () => {
     state.paints = PAINT_SETS[presetSel.value].paints.map(([name, rgb]) => ({ name, rgb: rgb.slice() }));
-    savePaints(); buildPaintList(); toast(`Loaded ${state.paints.length} paints`);
+    savePaints(); buildPaintList(); toast(t('paints.loaded', { n: state.paints.length }));
   });
-  $('#addPaint').addEventListener('click', () => { state.paints.push({ name: 'New paint', rgb: [128, 128, 128] }); savePaints(); buildPaintList(); const i = $$('.prow input[type=text]').pop(); if (i) { i.focus(); i.select(); } });
+  $('#addPaint').addEventListener('click', () => { state.paints.push({ name: t('paints.new'), rgb: [128, 128, 128] }); savePaints(); buildPaintList(); const i = $$('.prow input[type=text]').pop(); if (i) { i.focus(); i.select(); } });
   const usePaints = $('#usePaints');
   usePaints.checked = state.usePaints;
   const syncUse = () => { $('#paintsBox').style.opacity = state.usePaints ? 1 : .45; };
@@ -494,27 +519,53 @@
     const ul = $('#paintList'); ul.innerHTML = '';
     state.paints.forEach((p, i) => {
       const li = document.createElement('li'); li.className = 'prow';
-      li.innerHTML = `<input type="color" value="${hex(p.rgb)}"><input type="text" aria-label="Paint name"><button class="rm" type="button">×</button>`;
+      li.innerHTML = `<input type="color" value="${hex(p.rgb)}"><input type="text"><button class="rm" type="button">×</button>`;
       const [ci, ti, rm] = li.children;
-      ti.value = p.name;
-      ci.setAttribute('aria-label', 'Colour of ' + p.name); rm.setAttribute('aria-label', 'Remove ' + p.name);
+      ti.value = p.name; ti.setAttribute('aria-label', t('paints.name'));
+      ci.setAttribute('aria-label', t('paints.colourOf', { p: p.name })); rm.setAttribute('aria-label', t('paints.remove', { p: p.name }));
       ci.addEventListener('input', () => { p.rgb = fromHex(ci.value); savePaints(); });
       ti.addEventListener('change', () => { p.name = ti.value; savePaints(); });
       rm.addEventListener('click', () => {      // undo instead of a confirm dialog: easy to reverse
         const removed = state.paints.splice(i, 1)[0]; savePaints(); buildPaintList();
-        undoToast(`Removed ${removed.name}`, () => { state.paints.splice(i, 0, removed); savePaints(); buildPaintList(); });
+        undoToast(t('paints.removed', { p: removed.name }), () => { state.paints.splice(i, 0, removed); savePaints(); buildPaintList(); });
       });
       ul.appendChild(li);
     });
   }
   function undoToast(msg, undo) {
-    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status');
-    t.innerHTML = `${esc(msg)} · <button type="button" class="textbtn" style="color:inherit">Undo</button>`;
-    $('button', t).onclick = () => { undo(); t.remove(); };
-    $('#toasts').appendChild(t);
-    setTimeout(() => { t.classList.add('leaving'); setTimeout(() => t.remove(), 320); }, 5000);
+    const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+    el.innerHTML = `${esc(msg)} · <button type="button" class="textbtn" style="color:inherit">${esc(t('paints.undo'))}</button>`;
+    $('button', el).onclick = () => { undo(); el.remove(); };
+    $('#toasts').appendChild(el);
+    setTimeout(() => { el.classList.add('leaving'); setTimeout(() => el.remove(), 320); }, 5000);
   }
   buildPaintList();
+
+  /* ---------- language (site-wide, top bar) ---------- */
+  const langBtn = $('#langBtn'), langMenu = $('#langMenu');
+  function closeLang(focusBtn) { langMenu.hidden = true; langBtn.setAttribute('aria-expanded', 'false'); if (focusBtn) langBtn.focus(); }
+  function openLang() {
+    langMenu.hidden = false; langBtn.setAttribute('aria-expanded', 'true');
+    const cur = $(`button[data-lang="${I18N.lang}"]`, langMenu); (cur || $('button', langMenu)).focus();
+  }
+  langBtn.addEventListener('click', () => (langMenu.hidden ? openLang() : closeLang()));
+  langMenu.addEventListener('click', e => { const b = e.target.closest('button[data-lang]'); if (!b) return; I18N.set(b.dataset.lang); closeLang(true); });
+  langMenu.addEventListener('keydown', e => {
+    const bs = $$('button', langMenu), i = bs.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); closeLang(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length].focus(); }
+    else if (e.key === 'Tab') closeLang(false);
+  });
+  document.addEventListener('pointerdown', e => { if (!langMenu.hidden && !e.target.closest('.langwrap')) closeLang(false); });
+  function onLang() {
+    $('#langCode').textContent = I18N.lang.toUpperCase();
+    $$('button[data-lang]', langMenu).forEach(b => b.setAttribute('aria-checked', String(b.dataset.lang === I18N.lang)));
+    setTheme(currentTheme(), false); showNote(); buildPaintList(); buildSamples(); syncColours();
+    if (state.res) { buildColourList(); $$('.crow').forEach(li => li.classList.toggle('sel', +li.dataset.n === state.sel)); updateProgress(); updateSelbar(); }
+    setStatus(state.sel ? '' : null);
+    $('#selDone').textContent = t('sel.markDone');
+  }
+  document.addEventListener('langchange', onLang);
 
   /* ---------- detail ---------- */
   $('#remake').addEventListener('click', () => { if (state.source) { openTab('colours'); run(); } });
@@ -535,27 +586,32 @@
   function keyCanvas() {
     const r = state.res, W = 1240, rowH = 64, pad = 56, top = 130;
     const c = document.createElement('canvas'); c.width = W; c.height = top + r.colours.length * rowH + pad + 40;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d'), rtl = I18N.dir === 'rtl';
+    const X = v => rtl ? W - v : v, start = rtl ? 'right' : 'left', end = rtl ? 'left' : 'right';
+    x.direction = I18N.dir;
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#1f1b16'; x.font = '600 40px Georgia, serif'; x.fillText('Colour key', pad, 80);
-    x.font = '22px system-ui, sans-serif'; x.fillStyle = '#6b6257';
-    x.fillText(`${r.colours.length} colours · ${r.regions.length} areas`, pad, 112);
+    const sans = rtl ? 'Tahoma, "Segoe UI", sans-serif' : 'system-ui, sans-serif';
+    x.textAlign = start;
+    x.fillStyle = '#1f1b16'; x.font = rtl ? `700 38px ${sans}` : '600 40px Georgia, serif'; x.fillText(t('print.keyTitle'), X(pad), 80);
+    x.font = `22px ${sans}`; x.fillStyle = '#6b6257';
+    x.fillText(t('print.pageCap', { c: r.colours.length, a: r.regions.length }).split(' · ').slice(0, 2).join(' · '), X(pad), 112);
     r.colours.forEach((col, i) => {
       const y = top + i * rowH;
-      x.fillStyle = '#1f1b16'; x.font = '700 30px Georgia, serif'; x.textAlign = 'right'; x.fillText(col.n, pad + 40, y + 42); x.textAlign = 'left';
-      x.fillStyle = `rgb(${col.rgb})`; x.fillRect(pad + 60, y + 12, 90, 40); x.strokeStyle = '#999'; x.lineWidth = 1; x.strokeRect(pad + 60.5, y + 12.5, 90, 40);
-      x.fillStyle = '#1f1b16'; x.font = '24px system-ui, sans-serif'; x.fillText(recipeText(col), pad + 172, y + 34);
-      x.fillStyle = '#6b6257'; x.font = '18px system-ui, sans-serif'; x.fillText(`${col.area}% of picture · ${hex(col.rgb)}`, pad + 172, y + 56);
+      x.fillStyle = '#1f1b16'; x.font = '700 30px Georgia, serif'; x.textAlign = end; x.fillText(col.n, X(pad + 40), y + 42);
+      x.fillStyle = `rgb(${col.rgb})`; const sx = rtl ? W - pad - 150 : pad + 60; x.fillRect(sx, y + 12, 90, 40); x.strokeStyle = '#999'; x.lineWidth = 1; x.strokeRect(sx + .5, y + 12.5, 90, 40);
+      x.textAlign = start;
+      x.fillStyle = '#1f1b16'; x.font = `24px ${sans}`; x.fillText(recipeText(col), X(pad + 172), y + 34);
+      x.fillStyle = '#6b6257'; x.font = `18px ${sans}`; x.fillText(`${t('print.ofPicture', { p: N(col.area) })} · ${hex(col.rgb)}`, X(pad + 172), y + 56);
     });
-    x.fillStyle = '#6b6257'; x.font = '16px system-ui, sans-serif';
+    x.fillStyle = '#6b6257'; x.font = '16px system-ui, sans-serif'; x.direction = 'ltr'; x.textAlign = 'left';
     x.fillText('Made with Paint by Numbers · ' + SITE.replace('https://', '') + ' · mixing by Mixbox (CC BY-NC 4.0)', pad, c.height - 30);
     return c;
   }
   function download(canvas, name) {
     canvas.toBlob(b => {
-      if (!b) { toast('Could not create the image.', 'err'); return; }
+      if (!b) { toast(t('dl.fail'), 'err'); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Downloaded ' + name);
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(t('dl.done', { f: name }));
     });
   }
   $('#dlPng').addEventListener('click', () => { if (state.res) download(outlineCanvas(), 'paint-by-numbers-outline.png'); });
@@ -563,10 +619,10 @@
   $('#print').addEventListener('click', () => {
     const r = state.res; if (!r) return;
     const win = window.open('', '_blank');
-    if (!win) { toast('Please allow pop‑ups for this page to print.', 'err'); return; }
+    if (!win) { toast(t('print.popup'), 'err'); return; }
     const land = r.w > r.h, size = `${state.paper} ${land ? 'landscape' : 'portrait'}`;
-    const rows = r.colours.map(c => `<tr><td class="n">${c.n}</td><td><span class="sw" style="background:rgb(${c.rgb})"></span></td><td>${esc(recipeText(c))}<br><small>${c.area}% of picture</small></td></tr>`).join('');
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Paint by numbers — print</title><style>
+    const rows = r.colours.map(c => `<tr><td class="n">${c.n}</td><td><span class="sw" style="background:rgb(${c.rgb})"></span></td><td>${esc(recipeText(c))}<br><small>${esc(t('print.ofPicture', { p: N(c.area) }))}</small></td></tr>`).join('');
+    win.document.write(`<!doctype html><html lang="${I18N.lang}" dir="${I18N.dir}"><head><meta charset="utf-8"><title>Paint by numbers — print</title><style>
       @page { size: ${size}; margin: 8mm; }
       body { margin: 0; font: 11px/1.35 system-ui, sans-serif; color: #111; }
       .page { page-break-after: always; display: flex; flex-direction: column; height: calc(100vh - 2mm); }
@@ -578,18 +634,19 @@
       .key { display: flex; gap: 6mm; align-items: flex-start; }
       table { border-collapse: collapse; flex: 1; }
       td { padding: 1.4mm 2mm; border-bottom: 1px solid #ddd; vertical-align: middle; }
-      td.n { font: 700 13px Georgia, serif; text-align: right; width: 8mm; }
+      td.n { font: 700 13px Georgia, serif; text-align: end; width: 8mm; }
       .sw { display: inline-block; width: 14mm; height: 6mm; border: 1px solid #999; border-radius: 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       small { color: #666; }
       .prev { width: 38%; } .prev img { width: 100%; border: 1px solid #ccc; }
     </style></head><body>
       <div class="page"><div class="img"><img src="${outlineCanvas().toDataURL('image/png')}"></div>
-        <div class="cap">${r.colours.length} colours · ${r.regions.length} areas · print at 100% (actual size) · ${SITE.replace('https://', '')}</div></div>
-      <div class="page"><h1>Colour key</h1><div class="key"><table>${rows}</table>
-        <div class="prev"><img src="${finishedCanvas().toDataURL('image/jpeg', .9)}"><div class="cap">What it looks like when finished</div></div></div>
-        <div class="cap">Made with Paint by Numbers by Mojtaba Alehosseini · Mixing predicted with Mixbox (CC BY-NC 4.0). Recipes are a starting point — compare with the swatch and adjust.</div></div>
+        <div class="cap">${esc(t('print.pageCap', { c: r.colours.length, a: r.regions.length }))} · <span dir="ltr">${SITE.replace('https://', '')}</span></div></div>
+      <div class="page"><h1>${esc(t('print.keyTitle'))}</h1><div class="key"><table>${rows}</table>
+        <div class="prev"><img src="${finishedCanvas().toDataURL('image/jpeg', .9)}"><div class="cap">${esc(t('print.preview'))}</div></div></div>
+        <div class="cap">${esc(t('print.credit'))}</div></div>
       <script>window.onload = () => setTimeout(() => window.print(), 300);<\/script>
     </body></html>`);
     win.document.close();
   });
+  I18N.set(I18N.lang);
 })();

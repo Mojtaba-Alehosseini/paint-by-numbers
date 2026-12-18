@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Paint by Numbers — turn your photo into a painting you can do</title>
-<meta name="description" content="Turn any photo into a paint-by-numbers template, find every area of each colour, and get mixing recipes for the paints you own. Free, private, runs in your browser.">
+<meta name="description" content="Turn any photo into a paint-by-numbers template, find every area of each colour, and get mixing recipes for the paints you own. Free, private, runs in your browser. English, Italiano, فارسی.">
 <meta name="author" content="Mojtaba Alehosseini">
 <meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17150f" media="(prefers-color-scheme: dark)">
@@ -15,24 +15,37 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23C4572A'/%3E%3Ctext x='16' y='22.5' font-size='17' text-anchor='middle' fill='white' font-family='Georgia'%3E7%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <script>try{var t=JSON.parse(localStorage.getItem('pbn.theme'));document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}</script>
+<script src="js/i18n.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 
 <header class="topbar glass">
-  <a class="brand" href="./" aria-label="Paint by Numbers — home">
+  <a class="brand" href="./" aria-label="Paint by Numbers">
     <span class="mark" aria-hidden="true">7</span>
     <span class="brand-name">Paint by Numbers</span>
   </a>
   <nav class="topnav" aria-label="Site">
-    <a href="#how" class="navlink start-only">How it works</a>
-    <button class="navlink" id="guideBtn" type="button"><span class="long">Start painting</span><span class="short">Guide</span></button>
-    <button class="navlink" id="aboutBtn" type="button">About</button>
+    <a href="#samples" class="navlink start-only wide-only" data-i18n="nav.samples">Samples</a>
+    <a href="#how" class="navlink start-only wide-only" data-i18n="nav.how">How it works</a>
+    <button class="navlink" id="guideBtn" type="button"><span class="long" data-i18n="nav.guide">Start painting</span><span class="short" data-i18n="nav.guideShort">Guide</span></button>
+    <button class="navlink" id="aboutBtn" type="button" data-i18n="nav.about">About</button>
+    <div class="langwrap">
+      <button class="navlink langbtn" id="langBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu" data-i18n-attr="aria-label:nav.lang;title:nav.lang">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span class="langcode" id="langCode">EN</span>
+      </button>
+      <div class="langmenu liquid regular" id="langMenu" role="menu" hidden>
+        <button type="button" role="menuitemradio" data-lang="en" lang="en" dir="ltr">English</button>
+        <button type="button" role="menuitemradio" data-lang="it" lang="it" dir="ltr">Italiano</button>
+        <button type="button" role="menuitemradio" data-lang="fa" lang="fa" dir="rtl">فارسی</button>
+      </div>
+    </div>
     <button class="btn icon ghost" id="themeBtn" type="button" aria-label="Switch to dark mode">
       <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
-    <button class="btn primary sm" id="newPhoto" type="button" hidden>New photo</button>
+    <button class="btn primary sm" id="newPhoto" type="button" hidden data-i18n="btn.newPhoto">New photo</button>
   </nav>
 </header>
 
@@ -45,47 +58,61 @@
     <div class="band band-hero">
       <img class="band-bg" src="docs/band-painting-hero.jpg" alt="" fetchpriority="high">
       <div class="band-inner hero-inner">
-        <p class="kicker"><span class="dot" aria-hidden="true"></span>Free, private, runs in your browser</p>
-        <h1 id="heroTitle">Your photo, as a painting you can actually do.</h1>
-        <p class="lede">Upload a photo and get a numbered outline to print. Tap any number to see every area it covers, and get mixing recipes made only from the paints you own.</p>
+        <p class="kicker"><span class="dot" aria-hidden="true"></span><span data-i18n="hero.kicker">Free, private, runs in your browser</span></p>
+        <h1 id="heroTitle" data-i18n="hero.title">Your photo, as a painting you can actually do.</h1>
+        <p class="lede" data-i18n="hero.lede">Upload a photo and get a numbered outline to print. Tap any number to see every area it covers, and get mixing recipes made only from the paints you own.</p>
 
         <label class="drop liquid clear" id="drop" tabindex="0" for="file">
           <span class="drop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 16V4m0 0l-4.5 4.5M12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </span>
           <span class="drop-text">
-            <span class="drop-title">Choose a photo</span>
-            <span class="drop-sub">or drop it here. JPG or PNG.</span>
+            <span class="drop-title" data-i18n="drop.title">Choose a photo</span>
+            <span class="drop-sub" data-i18n="drop.sub">or drop it here. JPG or PNG.</span>
           </span>
         </label>
 
         <div class="start-options">
-          <div class="lseg liquid clear refract" role="radiogroup" aria-label="Detail" data-bind="quality">
+          <div class="lseg liquid clear refract" role="radiogroup" data-i18n-attr="aria-label:detail.label" data-bind="quality">
             <span class="lthumb" aria-hidden="true"></span>
-            <button type="button" role="radio" data-v="easy">Easy</button>
-            <button type="button" role="radio" data-v="medium">Medium</button>
-            <button type="button" role="radio" data-v="detailed">Detailed</button>
+            <button type="button" role="radio" data-v="easy" data-i18n="q.easy">Easy</button>
+            <button type="button" role="radio" data-v="medium" data-i18n="q.medium">Medium</button>
+            <button type="button" role="radio" data-v="detailed" data-i18n="q.detailed">Detailed</button>
           </div>
           <span class="start-links">
-            <button class="textbtn" id="tryExample" type="button">No photo handy? Try the example</button>
-            <a class="textbtn" href="#start-painting">New to painting? See what you need</a>
+            <a class="textbtn" href="#samples" data-i18n="hero.samples">No photo handy? Pick a sample</a>
+            <a class="textbtn" href="#start-painting" data-i18n="hero.newTo">New to painting? See what you need</a>
           </span>
         </div>
       </div>
-      <p class="band-credit">Painted by hand from a template made here.</p>
+      <p class="band-credit" data-i18n="hero.credit">Painted by hand from a template made here.</p>
+    </div>
+  </section>
+
+  <section class="card samples" id="samples" aria-labelledby="samplesTitle">
+    <div class="card-body">
+      <div class="section-head">
+        <h2 id="samplesTitle" data-i18n="samples.title">Try a sample</h2>
+        <p data-i18n="samples.sub">Famous paintings and easy pictures, all in the public domain. Tap one to turn it into a paint‑by‑numbers.</p>
+      </div>
+      <h3 class="group-title" data-i18n="samples.easy">Easy to start</h3>
+      <ul class="sample-grid" data-group="easy"></ul>
+      <h3 class="group-title" data-i18n="samples.famous">Famous paintings</h3>
+      <ul class="sample-grid" data-group="famous"></ul>
+      <p class="fine" data-i18n="samples.credit">Images: public domain, via Wikimedia Commons.</p>
     </div>
   </section>
 
   <section class="card journey" aria-labelledby="journeyTitle">
     <div class="card-body">
       <div class="section-head">
-        <h2 id="journeyTitle">From photo to painting</h2>
-        <p>A real example: a window in Bologna, turned into 18 numbered colours and painted with a 12‑tube acrylic set.</p>
+        <h2 id="journeyTitle" data-i18n="journey.title">From photo to painting</h2>
+        <p data-i18n="journey.sub">A real example: a window in Bologna, turned into 18 numbered colours and painted with a 12‑tube acrylic set.</p>
       </div>
       <ol class="triptych">
-        <li><figure><img src="docs/bologna-photo.jpg" loading="lazy" width="640" height="904" alt="The original photo: a dark arched window framing a green dome and a yellow building."><figcaption><b>1</b> The photo</figcaption></figure></li>
-        <li><figure><img src="docs/bologna-numbers.jpg" loading="lazy" width="640" height="905" alt="The printed paint‑by‑numbers outline with numbered areas."><figcaption><b>2</b> The numbered outline</figcaption></figure></li>
-        <li><figure><img src="docs/bologna-painted.jpg" loading="lazy" width="640" height="907" alt="The finished acrylic painting."><figcaption><b>3</b> The finished painting</figcaption></figure></li>
+        <li><figure><img src="docs/bologna-photo.jpg" loading="lazy" width="640" height="904" alt=""><figcaption><b>1</b> <span data-i18n="journey.c1">The photo</span></figcaption></figure></li>
+        <li><figure><img src="docs/bologna-numbers.jpg" loading="lazy" width="640" height="905" alt=""><figcaption><b>2</b> <span data-i18n="journey.c2">The numbered outline</span></figcaption></figure></li>
+        <li><figure><img src="docs/bologna-painted.jpg" loading="lazy" width="640" height="907" alt=""><figcaption><b>3</b> <span data-i18n="journey.c3">The finished painting</span></figcaption></figure></li>
       </ol>
     </div>
   </section>
@@ -94,18 +121,18 @@
     <div class="band">
       <img class="band-bg" src="docs/band-photo-dome.jpg" alt="" loading="lazy" style="object-position: 70% 45%">
       <div class="band-inner">
-        <h2 id="featTitle">Everything you need to paint it</h2>
-        <p class="band-sub">From the first photo to the last brushstroke, in one page.</p>
+        <h2 id="featTitle" data-i18n="feat.title">Everything you need to paint it</h2>
+        <p class="band-sub" data-i18n="feat.sub">From the first photo to the last brushstroke, in one page.</p>
       </div>
     </div>
     <div class="card-body">
       <ul class="kit kit-3">
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span><div><h3>Three levels of detail</h3><p>Easy for a first painting, Detailed for more realism. Or pick the exact number of colours.</p></div></li>
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><div><h3>Find every area</h3><p>Tap a colour to light up all its areas, then jump from one to the next. Small spots are easy to miss on paper.</p></div></li>
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/></svg></span><div><h3>Recipes from your paints</h3><p>Add the tubes you own. Every colour is made only from those, with parts like “3 white + 1 cyan”.</p></div></li>
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg></span><div><h3>Print in A4 or A3</h3><p>A clean outline page and a colour key with swatches, recipes and a preview of the finished piece.</p></div></li>
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><h3>Track your progress</h3><p>Tick colours as you finish them. Your progress is kept on this device for the same photo.</p></div></li>
-        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div><h3>Private by design</h3><p>Your photo never leaves your device. There is no upload, no account and no tracking.</p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span><div><h3 data-i18n="feat.1h">Three levels of detail</h3><p data-i18n="feat.1p"></p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><div><h3 data-i18n="feat.2h">Find every area</h3><p data-i18n="feat.2p"></p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="14" r="5"/></svg></span><div><h3 data-i18n="feat.3h">Recipes from your paints</h3><p data-i18n="feat.3p"></p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/></svg></span><div><h3 data-i18n="feat.4h">Print in A4 or A3</h3><p data-i18n="feat.4p"></p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><h3 data-i18n="feat.5h">Track your progress</h3><p data-i18n="feat.5p"></p></div></li>
+        <li><span class="kit-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div><h3 data-i18n="feat.6h">Private by design</h3><p data-i18n="feat.6p"></p></div></li>
       </ul>
     </div>
   </section>
@@ -113,37 +140,31 @@
   <section class="card guide" id="start-painting" aria-labelledby="guideTitle">
     <div class="band">
       <img class="band-bg" src="docs/band-painting-houses.jpg" alt="" loading="lazy">
-      <div class="band-inner" id="guideHeroInner">
+      <div class="band-inner">
         <h2 id="guideTitle" data-g="title">Start painting</h2>
         <p class="band-sub" data-g="sub">Everything you need for your first painting. Nothing more.</p>
-        <div class="lseg liquid clear refract" role="radiogroup" aria-label="Language" dir="ltr" data-langs>
-          <span class="lthumb" aria-hidden="true"></span>
-          <button type="button" role="radio" data-lang="en" lang="en">English</button>
-          <button type="button" role="radio" data-lang="it" lang="it">Italiano</button>
-          <button type="button" role="radio" data-lang="fa" lang="fa">فارسی</button>
-        </div>
       </div>
     </div>
-    <div class="guide-body card-body" id="guideBody" lang="en" dir="ltr"></div>
+    <div class="guide-body card-body" id="guideBody"></div>
   </section>
 
   <section class="card about" id="about" aria-labelledby="aboutTitle">
     <div class="band band-short">
       <img class="band-bg" src="docs/band-photo-arch.jpg" alt="" loading="lazy" style="object-position: 70% 60%">
-      <div class="band-inner"><h2 id="aboutTitle">About</h2></div>
+      <div class="band-inner"><h2 id="aboutTitle" data-i18n="about.title">About</h2></div>
     </div>
     <div class="card-body about-body" id="aboutContent">
       <div class="about-text">
-        <p>Paint by Numbers is a small, free tool made by <strong>Mojtaba Alehosseini</strong>. It started as a way to paint my own photos as a complete beginner. The Bologna window on this page is my first painting made with it.</p>
-        <p>Everything runs in your browser: colour grouping, area cleanup and paint mixing. Mixing recipes are predicted with <a href="https://scrtwpns.com/mixbox/" target="_blank" rel="noopener">Mixbox</a> by Secret Weapons, which models how real pigments mix.</p>
+        <p data-i18n-html="about.p1"></p>
+        <p data-i18n-html="about.p2"></p>
       </div>
       <aside class="panel-note">
-        <h3>Page address</h3>
-        <a class="addr-url" id="pageUrl" href="https://mojtaba-alehosseini.github.io/paint-by-numbers/">mojtaba-alehosseini.github.io/<wbr>paint-by-numbers</a>
-        <button class="btn sm" id="copyUrl" type="button">Copy link</button>
+        <h3 data-i18n="about.addr">Page address</h3>
+        <a class="addr-url" id="pageUrl" href="https://mojtaba-alehosseini.github.io/paint-by-numbers/" dir="ltr">mojtaba-alehosseini.github.io/<wbr>paint-by-numbers</a>
+        <button class="btn sm" id="copyUrl" type="button" data-i18n="about.copy">Copy link</button>
         <ul class="about-links">
-          <li><a href="https://github.com/Mojtaba-Alehosseini/paint-by-numbers" target="_blank" rel="noopener">Source code on GitHub</a></li>
-          <li>Licence: <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY‑NC 4.0</a>. Free for non‑commercial use with credit.</li>
+          <li><a href="https://github.com/Mojtaba-Alehosseini/paint-by-numbers" target="_blank" rel="noopener" data-i18n="about.src">Source code on GitHub</a></li>
+          <li data-i18n-html="about.lic"></li>
         </ul>
       </aside>
     </div>
@@ -154,42 +175,42 @@
 <div id="work" class="work" hidden>
   <section class="stage" aria-label="Picture">
     <div class="viewport">
-      <div class="canvas-wrap" id="scroll">
-        <div class="canvas-inner"><canvas id="cv" aria-label="Paint by numbers picture. Tap an area to see its colour."></canvas></div>
+      <div class="canvas-wrap" id="scroll" dir="ltr">
+        <div class="canvas-inner"><canvas id="cv" data-i18n-attr="aria-label:canvas.label"></canvas></div>
       </div>
       <div class="toolbar">
-        <div class="lseg liquid regular" role="radiogroup" aria-label="View" data-bind="view">
+        <div class="lseg liquid regular" role="radiogroup" data-i18n-attr="aria-label:view.label" data-bind="view">
           <span class="lthumb" aria-hidden="true"></span>
-          <button type="button" role="radio" data-v="numbers">Numbers</button>
-          <button type="button" role="radio" data-v="colours">Colours</button>
-          <button type="button" role="radio" data-v="photo">Photo</button>
-          <button type="button" role="radio" data-v="compare">Compare</button>
+          <button type="button" role="radio" data-v="numbers" data-i18n="view.numbers">Numbers</button>
+          <button type="button" role="radio" data-v="colours" data-i18n="view.colours">Colours</button>
+          <button type="button" role="radio" data-v="photo" data-i18n="view.photo">Photo</button>
+          <button type="button" role="radio" data-v="compare" data-i18n="view.compare">Compare</button>
         </div>
-        <div class="zoom liquid regular" role="group" aria-label="Zoom">
-          <button class="zbtn" id="zout" type="button" aria-label="Zoom out" title="Zoom out (−)">−</button>
-          <button class="zbtn wide" id="zfit" type="button" title="Fit to screen (0)">Fit</button>
-          <button class="zbtn" id="zin" type="button" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <div class="zoom liquid regular" role="group" data-i18n-attr="aria-label:zoom.label" dir="ltr">
+          <button class="zbtn" id="zout" type="button" data-i18n-attr="aria-label:zoom.out;title:zoom.out">−</button>
+          <button class="zbtn wide" id="zfit" type="button" data-i18n="zoom.fit" data-i18n-attr="title:zoom.fitTitle">Fit</button>
+          <button class="zbtn" id="zin" type="button" data-i18n-attr="aria-label:zoom.in;title:zoom.in">+</button>
         </div>
       </div>
-      <div class="split-handle liquid regular" id="splitHandle" hidden><input type="range" id="split" min="0" max="100" value="50" aria-label="Compare: drag to reveal the photo"></div>
+      <div class="split-handle liquid regular" id="splitHandle" hidden dir="ltr"><input type="range" id="split" min="0" max="100" value="50" data-i18n-attr="aria-label:compare.label"></div>
       <div class="selbar liquid regular" id="selbar" hidden>
         <span class="sw" id="selSw"></span>
         <div class="sel-info">
-          <div class="sel-title"><b id="selN"></b> <span id="selRec"></span></div>
+          <div class="sel-title"><b id="selN"></b> <span id="selRec" dir="auto"></span></div>
           <div class="sel-sub" id="selSub"></div>
         </div>
         <div class="sel-actions">
-          <button class="btn icon" id="prevArea" type="button" aria-label="Previous area">‹</button>
-          <button class="btn icon" id="nextArea" type="button" aria-label="Next area" title="Next area (N)">›</button>
+          <button class="btn icon" id="prevArea" type="button" data-i18n-attr="aria-label:sel.prev;title:sel.prev"><span class="flip">‹</span></button>
+          <button class="btn icon" id="nextArea" type="button" data-i18n-attr="aria-label:sel.next;title:sel.next"><span class="flip">›</span></button>
           <button class="btn sm" id="selDone" type="button" aria-pressed="false">Mark done</button>
-          <button class="btn icon ghost" id="selClose" type="button" aria-label="Clear selection (Esc)">×</button>
+          <button class="btn icon ghost" id="selClose" type="button" data-i18n-attr="aria-label:sel.clear;title:sel.clear">×</button>
         </div>
       </div>
       <div class="busy" id="busy" hidden>
         <div class="busy-card liquid regular" role="status" aria-live="polite">
-          <div class="busy-step" id="busyStep">Preparing…</div>
+          <div class="busy-step" id="busyStep"></div>
           <div class="bar"><i id="busyBar"></i></div>
-          <div class="busy-hint">Working on your device. This takes 5–20 seconds.</div>
+          <div class="busy-hint" data-i18n="busy.hint">Working on your device. This takes 5–20 seconds.</div>
         </div>
       </div>
     </div>
@@ -197,63 +218,63 @@
   </section>
 
   <aside class="panel">
-    <nav class="tabs" role="tablist" aria-label="Panels">
-      <button type="button" role="tab" id="tab-colours" data-tab="colours" aria-selected="true" aria-controls="panel-colours">Colours</button>
-      <button type="button" role="tab" id="tab-paints" data-tab="paints" aria-selected="false" aria-controls="panel-paints" tabindex="-1">My paints</button>
-      <button type="button" role="tab" id="tab-print" data-tab="print" aria-selected="false" aria-controls="panel-print" tabindex="-1">Detail &amp; print</button>
+    <nav class="tabs" role="tablist" data-i18n-attr="aria-label:tab.panels">
+      <button type="button" role="tab" id="tab-colours" data-tab="colours" aria-selected="true" aria-controls="panel-colours" data-i18n="tab.colours">Colours</button>
+      <button type="button" role="tab" id="tab-paints" data-tab="paints" aria-selected="false" aria-controls="panel-paints" tabindex="-1" data-i18n="tab.paints">My paints</button>
+      <button type="button" role="tab" id="tab-print" data-tab="print" aria-selected="false" aria-controls="panel-print" tabindex="-1" data-i18n="tab.print">Detail &amp; print</button>
     </nav>
 
     <section class="tabpanel" id="panel-colours" role="tabpanel" aria-labelledby="tab-colours" data-panel="colours">
       <div class="progress" id="progress">
-        <div class="progress-top"><span id="progText">0 of 0 colours done</span><span id="progPct">0%</span></div>
+        <div class="progress-top"><span id="progText"></span><span id="progPct">0%</span></div>
         <div class="bar"><i id="progBar"></i></div>
       </div>
       <div class="summary" id="summary"></div>
       <ul class="colour-list" id="colourList"></ul>
-      <div class="used" id="used" hidden><h3>Paints you will use</h3><ul class="chips" id="usedList"></ul></div>
-      <p class="fine">Recipes are a starting point. Mix a little, compare with the swatch, adjust. <span class="kbd-hint">Keys: <kbd>←</kbd><kbd>→</kbd> colour · <kbd>N</kbd> next area · <kbd>D</kbd> done · <kbd>Esc</kbd> clear</span></p>
+      <div class="used" id="used" hidden><h3 data-i18n="used.title">Paints you will use</h3><ul class="chips" id="usedList"></ul></div>
+      <p class="fine"><span data-i18n="fine.recipes"></span> <span class="kbd-hint" data-i18n-html="fine.keys"></span></p>
     </section>
 
     <section class="tabpanel" id="panel-paints" role="tabpanel" aria-labelledby="tab-paints" data-panel="paints" hidden>
-      <label class="switch"><input type="checkbox" id="usePaints" role="switch"><span>Make every colour from my paints</span></label>
+      <label class="switch"><input type="checkbox" id="usePaints" role="switch"><span data-i18n="paints.use">Make every colour from my paints</span></label>
       <div id="paintsBox">
         <div class="row-inline">
-          <select id="presetSel" aria-label="Paint set"></select>
-          <button class="btn" id="loadPreset" type="button">Load set</button>
+          <select id="presetSel" data-i18n-attr="aria-label:paints.set"></select>
+          <button class="btn" id="loadPreset" type="button" data-i18n="paints.load">Load set</button>
         </div>
         <p class="fine" id="presetNote"></p>
         <ul class="paint-list" id="paintList"></ul>
-        <button class="btn ghost" id="addPaint" type="button">+ Add a paint</button>
+        <button class="btn ghost" id="addPaint" type="button" data-i18n="paints.add">+ Add a paint</button>
       </div>
       <div class="apply">
-        <button class="btn primary block" id="applyPaints" type="button">Update the picture</button>
-        <p class="fine">Mixing is predicted with <a href="https://scrtwpns.com/mixbox/" target="_blank" rel="noopener">Mixbox</a>, a pigment‑mixing model. A colour picked on screen is not exactly your tube, so results are approximate.</p>
+        <button class="btn primary block" id="applyPaints" type="button" data-i18n="paints.apply">Update the picture</button>
+        <p class="fine" data-i18n-html="paints.fine"></p>
       </div>
     </section>
 
     <section class="tabpanel" id="panel-print" role="tabpanel" aria-labelledby="tab-print" data-panel="print" hidden>
-      <h3>Detail</h3>
-      <div class="seg full" role="radiogroup" aria-label="Detail" data-bind="quality">
-        <button type="button" role="radio" data-v="easy">Easy</button>
-        <button type="button" role="radio" data-v="medium">Medium</button>
-        <button type="button" role="radio" data-v="detailed">Detailed</button>
+      <h3 data-i18n="print.detail">Detail</h3>
+      <div class="seg full" role="radiogroup" data-i18n-attr="aria-label:print.detail" data-bind="quality">
+        <button type="button" role="radio" data-v="easy" data-i18n="q.easy">Easy</button>
+        <button type="button" role="radio" data-v="medium" data-i18n="q.medium">Medium</button>
+        <button type="button" role="radio" data-v="detailed" data-i18n="q.detailed">Detailed</button>
       </div>
-      <label class="field">Number of colours <output id="colOut"></output>
+      <label class="field"><span data-i18n="print.ncolours">Number of colours</span> <output id="colOut"></output>
         <input type="range" id="colours" min="6" max="32" step="1">
       </label>
-      <button class="btn primary block" id="remake" type="button">Remake the picture</button>
+      <button class="btn primary block" id="remake" type="button" data-i18n="print.remake">Remake the picture</button>
 
-      <h3>Print</h3>
-      <div class="seg full" role="radiogroup" aria-label="Paper size" data-bind="paper">
+      <h3 data-i18n="print.title">Print</h3>
+      <div class="seg full" role="radiogroup" data-i18n-attr="aria-label:print.paper" data-bind="paper">
         <button type="button" role="radio" data-v="A4">A4</button>
         <button type="button" role="radio" data-v="A3">A3</button>
       </div>
       <div class="stack">
-        <button class="btn primary block" id="print" type="button">Print or save as PDF</button>
-        <button class="btn block" id="dlPng" type="button">Download outline (PNG)</button>
-        <button class="btn block" id="dlKey" type="button">Download colour key (PNG)</button>
+        <button class="btn primary block" id="print" type="button" data-i18n="print.btn">Print or save as PDF</button>
+        <button class="btn block" id="dlPng" type="button" data-i18n="print.dlOutline">Download outline (PNG)</button>
+        <button class="btn block" id="dlKey" type="button" data-i18n="print.dlKey">Download colour key (PNG)</button>
       </div>
-      <p class="fine">At a print shop, ask for a laser print on 250–300 g card at 100% size (not “fit to page”).</p>
+      <p class="fine" data-i18n="print.fine"></p>
     </section>
   </aside>
 </div>
@@ -261,25 +282,20 @@
 
 <footer class="foot">
   <span>© 2026 Mojtaba Alehosseini</span>
-  <span>Free for non‑commercial use (<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY‑NC 4.0</a>)</span>
+  <span data-i18n-html="foot.lic"></span>
   <span><a href="https://github.com/Mojtaba-Alehosseini/paint-by-numbers" target="_blank" rel="noopener">GitHub</a></span>
-  <span>Paint mixing by <a href="https://scrtwpns.com/mixbox/" target="_blank" rel="noopener">Mixbox</a></span>
+  <span data-i18n-html="foot.mix"></span>
 </footer>
 
-<dialog class="dlg glass" id="aboutDlg" aria-labelledby="aboutDlgTitle">
+<dialog class="dlg" id="aboutDlg" aria-labelledby="aboutDlgTitle">
   <div class="dlg-body" id="aboutDlgBody"></div>
-  <form method="dialog"><button class="btn block" type="submit">Close</button></form>
+  <form method="dialog"><button class="btn block" type="submit" data-i18n="dlg.close">Close</button></form>
 </dialog>
 
 <dialog class="dlg" id="guideDlg" aria-labelledby="guideDlgTitle">
   <h2 id="guideDlgTitle" data-g="title">Start painting</h2>
-  <div class="seg full lang-seg" role="radiogroup" aria-label="Language" dir="ltr">
-    <button type="button" role="radio" data-lang="en" lang="en">English</button>
-    <button type="button" role="radio" data-lang="it" lang="it">Italiano</button>
-    <button type="button" role="radio" data-lang="fa" lang="fa">فارسی</button>
-  </div>
-  <div class="guide-body in-dlg" id="guideDlgBody" lang="en" dir="ltr"></div>
-  <form method="dialog"><button class="btn block" type="submit">Close</button></form>
+  <div class="guide-body in-dlg" id="guideDlgBody"></div>
+  <form method="dialog"><button class="btn block" type="submit" data-i18n="dlg.close">Close</button></form>
 </dialog>
 
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
@@ -292,6 +308,7 @@
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
 <script src="js/ui.js"></script>
+<script src="js/samples.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/paints.js"></script>
 <script src="js/app.js"></script>
